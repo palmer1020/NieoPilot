@@ -79,7 +79,7 @@ class BattleConfig:
     test_mode_capsule_only_mid: bool = False  # 测试模式：后续回合只使用中级胶囊（不交替高级）
     test_mode: bool = False  # 是否为测试模式
     round_timeout_sec: Optional[float] = None  # 单回合等待灰变蓝或战斗结束的超时（秒），None=禁用
-    # 覆盖默认胶囊档位；由 Dashboard 下拉框传入，例如仅高级、仅超级、仅特级、超特循环。
+    # 覆盖默认胶囊档位；由 Dashboard 下拉框传入，例如仅中级、仅高级、仅超级、仅特级、超特循环。
     capsule_cycle_tiers_override: Optional[Tuple[str, ...]] = None
     # 伊特等模式：Stage3 启动时清空内核队列，避免旧 map 信号误判战斗结束
     clear_kernel_on_stage3_start: bool = False
@@ -1461,9 +1461,12 @@ class UnifiedBattleFramework:
                     cycle_tier = tiers[self._capsule_cycle_index % len(tiers)]
                     self._capsule_cycle_index += 1
                     cap_key = self._resolve_capsule_tier_key(cycle_tier)
-                    label_zh = {"high": "高级", "super": "超级", "special": "特级"}.get(
-                        cycle_tier, cycle_tier
-                    )
+                    label_zh = {
+                        "mid": "中级",
+                        "high": "高级",
+                        "super": "超级",
+                        "special": "特级",
+                    }.get(cycle_tier, cycle_tier)
                     if cap_key is None:
                         self._emit(f"⚠ 循环档位「{label_zh}」区域缺失，回退高级胶囊", "WARN")
                         cap_key = high

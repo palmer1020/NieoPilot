@@ -1,0 +1,31 @@
+{
+    "key": "粉粉.2",
+    "category": "粉粉",
+    "name": "2",
+    "shape": "polygon",
+    "points": [
+        [
+            519,
+            311
+        ],
+        [
+            521,
+            311
+        ],
+        [
+            521,
+            313
+        ],
+        [
+            519,
+            313
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-06 05:37:07",
+        "desc": "map_recorder order=2"
+    }
+}

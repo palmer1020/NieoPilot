@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.水超能",
+    "category": "新精灵仓库",
+    "name": "水超能",
+    "shape": "polygon",
+    "points": [
+        [
+            279,
+            239
+        ],
+        [
+            281,
+            239
+        ],
+        [
+            281,
+            241
+        ],
+        [
+            279,
+            241
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=4"
+    }
+}

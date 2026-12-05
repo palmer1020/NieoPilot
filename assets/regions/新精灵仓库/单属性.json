@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.单属性",
+    "category": "新精灵仓库",
+    "name": "单属性",
+    "shape": "polygon",
+    "points": [
+        [
+            149,
+            169
+        ],
+        [
+            151,
+            169
+        ],
+        [
+            151,
+            171
+        ],
+        [
+            149,
+            171
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:23:00",
+        "desc": "region_viewer"
+    }
+}

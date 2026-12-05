@@ -31,5 +31,21 @@ class CyanColorThresholdTests(unittest.TestCase):
         self.assertFalse(CalibrationTestRunner._is_calibration_colored_pixel(*rgb))
 
 
+class BattleSwitchOrangeThresholdTests(unittest.TestCase):
+    def test_shadowed_orange_switch_slot_is_accepted(self):
+        self.assertEqual(
+            DarRouteRunner._classify_battle_switch_slot_rgb(None, (187, 117, 20)),
+            "orange",
+        )
+
+    def test_non_orange_switch_colors_remain_excluded(self):
+        for rgb in ((114, 44, 131), (148, 223, 252), (27, 81, 131)):
+            with self.subTest(rgb=rgb):
+                self.assertNotEqual(
+                    DarRouteRunner._classify_battle_switch_slot_rgb(None, rgb),
+                    "orange",
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

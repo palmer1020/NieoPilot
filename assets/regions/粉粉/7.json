@@ -1,0 +1,31 @@
+{
+    "key": "粉粉.7",
+    "category": "粉粉",
+    "name": "7",
+    "shape": "polygon",
+    "points": [
+        [
+            471,
+            530
+        ],
+        [
+            473,
+            530
+        ],
+        [
+            473,
+            532
+        ],
+        [
+            471,
+            532
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-06 05:37:07",
+        "desc": "map_recorder order=7"
+    }
+}

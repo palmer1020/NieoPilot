@@ -1477,9 +1477,12 @@ class BattleRunner:
             cycle_tier = self._CAPSULE_CYCLE_TIERS[self._capsule_cycle_index % n_tiers]
             self._capsule_cycle_index += 1
             cap_key = self._resolve_capsule_tier_key(cycle_tier)
-            label_zh = {"high": "高级", "super": "超级", "special": "特级"}.get(
-                cycle_tier, cycle_tier
-            )
+            label_zh = {
+                "mid": "中级",
+                "high": "高级",
+                "super": "超级",
+                "special": "特级",
+            }.get(cycle_tier, cycle_tier)
             if cap_key is None:
                 self.bot.emit_and_log(
                     f"⚠ 循环档位「{label_zh}」区域缺失，回退高级胶囊",

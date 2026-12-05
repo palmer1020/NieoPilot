@@ -346,6 +346,11 @@ def _regions_dir(project_root: str) -> str:
 
 def has_complete_route_1_to_9(project_root: str, prefix: str) -> bool:
     base = os.path.join(_regions_dir(project_root), prefix)
+    if not os.path.isdir(base) and not str(prefix).lower().startswith("to"):
+        # 兼容早期建立器把用户输入的 to 前缀重复保存到区域目录的历史资源。
+        legacy_base = os.path.join(_regions_dir(project_root), "to" + str(prefix))
+        if os.path.isdir(legacy_base):
+            base = legacy_base
     if not os.path.isdir(base):
         return False
     for i in range(1, 10):

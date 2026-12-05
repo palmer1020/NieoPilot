@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.光战斗",
+    "category": "新精灵仓库",
+    "name": "光战斗",
+    "shape": "polygon",
+    "points": [
+        [
+            219,
+            459
+        ],
+        [
+            221,
+            459
+        ],
+        [
+            221,
+            461
+        ],
+        [
+            219,
+            461
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=19"
+    }
+}

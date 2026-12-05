@@ -16,7 +16,11 @@ from PyQt6.QtCore import pyqtSignal, pyqtSlot, Qt, QMetaObject, Q_ARG, QDateTime
 from core.utils import window_manager
 from gui.kernel_log_window import KernelLogWindow
 from core.logger import add_kernel_log_callback, remove_kernel_log_callback, fetch_kernel_since
-from core.daily_runner import DEFAULT_HERO_TOWER_BATTLES, NEW_DAILY_VARIANT_MAX_STEPS
+from core.daily_runner import (
+    DEFAULT_HERO_TOWER_BATTLES,
+    NEW_DAILY_VARIANT_MAX_STEPS,
+    MASTER_CUP_CUSTOM_TYPES,
+)
 
 
 class Dashboard(QWidget):
@@ -160,14 +164,15 @@ class Dashboard(QWidget):
             self.combo_master_cup.addItem(_cup_name, _cup_name)
         self.combo_master_cup.setFixedWidth(78)
         self.combo_master_cup.setToolTip(
-            "来自 assets/regions/大师杯；飞行系保持原流程；诺姆保持只打568十次；"
+            "来自 assets/regions/大师杯；飞行系与其他非普通系统一使用568；诺姆只打568；"
+            "选择自定义可填写九个系的黄胜次数；"
             "其余系统一568青色、普通系第一页起首只青色，技能4→2→4→2→2后逃跑。"
         )
         self.btn_master_cup = QPushButton("执行")
         self.btn_master_cup.setToolTip(
             "大师杯：循环至右侧输入的黄色胜利次数；白色失利不计数；"
             "非飞行普通大师杯敌方仅568时逃跑，568加其他ID时战斗；"
-            "下拉框选择诺姆时固定击败568十次；结束后自动接轮换。"
+            "下拉框选择诺姆时只击败568，次数由右侧黄胜输入决定；结束后自动接轮换。"
         )
         self.btn_master_cup.clicked.connect(self.on_run_master_cup)
         self.master_cup_yellow_target_box = QLineEdit()
@@ -178,14 +183,20 @@ class Dashboard(QWidget):
         self.master_cup_yellow_target_box.setToolTip(
             "大师杯还需要的黄色胜利次数；默认 36；一键周常中填 0 会无打断跳过大师杯"
         )
+        self.master_cup_custom_plan_label = QLabel("")
+        self.master_cup_custom_plan_label.setToolTip("当前保存的大师杯自定义计划")
         self.chk_master_cup_pre_setup = QCheckBox("前置")
         self.chk_master_cup_pre_setup.setChecked(True)
         self.chk_master_cup_pre_setup.setToolTip(
-            "勾选后：重连、紫色跟随；飞行系按原指定宠，其余普通系从第一页起正扫首只青色，并走102→108→111后开始大师杯。"
+            "勾选后：重连、紫色跟随；非普通系从第一页起正扫首只568青色，并走102→108→111后开始大师杯。"
         )
         self._master_cup_regular_yellow_target = "36"
+        self._master_cup_custom_targets = {name: 0 for name in MASTER_CUP_CUSTOM_TYPES}
         self.combo_master_cup.currentIndexChanged.connect(
             self._update_master_cup_target_for_type
+        )
+        self.combo_master_cup.activated.connect(
+            self._maybe_edit_master_cup_custom_targets
         )
         self._update_master_cup_target_for_type()
 
@@ -397,11 +408,11 @@ class Dashboard(QWidget):
             "勾选（默认）：一键日常跳过签到精灵经验输入；经验日仍会先将签到精灵放回仓库，再继续后续取宠、欢乐谷和日常链。"
         )
 
-        self.chk_daily_hero_tower = QCheckBox(f"勇者之塔×{DEFAULT_HERO_TOWER_BATTLES}")
-        self.chk_daily_hero_tower.setChecked(True)
+        self.chk_daily_hero_tower = QCheckBox(f"方案9勇者之塔×{DEFAULT_HERO_TOWER_BATTLES}（单独运行）")
+        self.chk_daily_hero_tower.setChecked(False)
         self.chk_daily_hero_tower.setToolTip(
-            f"勾选（默认）：一键日常方案9 在 map102 后执行 91勇者→勇者之塔×{DEFAULT_HERO_TOWER_BATTLES}→离开→92切换，再接大乱斗×2。\n"
-            "不勾选：方案9 在 map102 后跳过勇者之塔，直接大乱斗×2。"
+            f"默认不勾选；仅影响单独运行方案9：勾选后执行 91勇者→勇者之塔×{DEFAULT_HERO_TOWER_BATTLES}。\n"
+            "一键新日常及其续链固定在方案9完成91重连后交接轮换，不进入勇者之塔。"
         )
 
         self.script_combo = QComboBox()
@@ -455,10 +466,10 @@ class Dashboard(QWidget):
         )
         self.btn_hero_tower.clicked.connect(self.on_run_hero_tower)
 
-        # 大乱斗 + 轮换/自定义
-        self.btn_1v1_chaos_rotation = QPushButton("⚔ 大乱斗+轮换")
+        # 直接轮换/自定义
+        self.btn_1v1_chaos_rotation = QPushButton("🔄 直接轮换")
         self.btn_1v1_chaos_rotation.setToolTip(
-            "依次执行大乱斗×2（每场 30 分钟保护），完成后按右侧轮换设置启动尼奥/稀有轮换。"
+            "不执行 1v1 或大乱斗，直接按右侧轮换设置启动尼奥/稀有轮换。"
         )
         self.btn_1v1_chaos_rotation.clicked.connect(self.on_run_1v1_chaos_rotation)
 
@@ -489,18 +500,19 @@ class Dashboard(QWidget):
         self._capsule_tier_label = QLabel("捕捉胶囊：")
         self._capsule_tier_label.setToolTip(
             "除螳螂对战敌方野生 122（首回合仍投无敌胶囊）外，捕捉投掷均按本项策略。"
-            "默认仅高级；亦可改为循环或全程仅超级/仅特级。"
+            "默认仅高级；亦可改为循环或全程仅中级/仅超级/仅特级。"
         )
         self.combo_cap_tier = QComboBox()
         self.combo_cap_tier.addItem("超特循环", "cycle")
         self.combo_cap_tier.addItem("仅超级", "super")
         self.combo_cap_tier.addItem("仅高级", "high")
+        self.combo_cap_tier.addItem("仅中级", "mid")
         self.combo_cap_tier.addItem("仅特级", "special")
         self.combo_cap_tier.setCurrentIndex(2)
         self.combo_cap_tier.setMinimumWidth(140)
         self.combo_cap_tier.setToolTip(
             "默认：全程仅高级。\n"
-            "备选：超特循环 / 仅超级 / 仅特级。\n"
+            "备选：超特循环 / 仅中级 / 仅超级 / 仅特级。\n"
             "敌方为野生螳螂（122）时首回合仍为无敌胶囊，之后才跟本策略。"
         )
 
@@ -568,6 +580,7 @@ class Dashboard(QWidget):
         exp_layout.addWidget(self.combo_master_cup)
         exp_layout.addWidget(self.btn_master_cup)
         exp_layout.addWidget(self.master_cup_yellow_target_box)
+        exp_layout.addWidget(self.master_cup_custom_plan_label)
         exp_layout.addWidget(self.chk_master_cup_pre_setup)
         exp_layout.addWidget(self.combo_training_battle_mode)
         exp_layout.addWidget(self.btn_leiyi_training)
@@ -1404,7 +1417,7 @@ class Dashboard(QWidget):
         self.script_combo.setCurrentIndex(0)
 
     def _load_master_cup_options(self):
-        preferred = ["水系", "火系", "草系", "电系", "冰系", "地面系", "飞行系", "机械系", "战斗系", "诺姆"]
+        preferred = ["水系", "火系", "草系", "电系", "冰系", "地面系", "飞行系", "机械系", "战斗系", "诺姆", "自定义"]
         folder = os.path.join(
             os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
             "assets",
@@ -1423,6 +1436,7 @@ class Dashboard(QWidget):
         except Exception:
             found = set(preferred)
         found.add("诺姆")
+        found.add("自定义")
 
         ordered = [name for name in preferred if name in found]
         ordered.extend(sorted(name for name in found if name not in ordered))
@@ -1439,23 +1453,60 @@ class Dashboard(QWidget):
             or "水系"
         ).strip()
         target_box = self.master_cup_yellow_target_box
-        is_norm = cup_type == "诺姆"
-        if is_norm:
-            current = (target_box.text() or "").strip()
-            if current and current != "10":
-                self._master_cup_regular_yellow_target = current
-            target_box.setText("10")
-            target_box.setEnabled(False)
-            target_box.setToolTip("诺姆固定只击败568十次")
-            return
-        if not target_box.isEnabled():
-            target_box.setText(
-                str(getattr(self, "_master_cup_regular_yellow_target", "36") or "36")
-            )
         target_box.setEnabled(True)
         target_box.setToolTip(
-            "大师杯还需要的黄色胜利次数；默认 36；一键周常中填 0 会无打断跳过大师杯"
+            "大师杯还需要的黄色胜利次数；选择自定义后填写九个系的黄胜次数；默认 36"
         )
+        target_box.setEnabled(cup_type != "自定义")
+        if hasattr(self, "master_cup_custom_plan_label"):
+            if cup_type == "自定义":
+                self.master_cup_custom_plan_label.setText(self._format_master_cup_custom_plan())
+            else:
+                self.master_cup_custom_plan_label.setText("")
+
+    def _format_master_cup_custom_plan(self) -> str:
+        parts = [
+            f"{name}{int(self._master_cup_custom_targets.get(name, 0))}场"
+            for name in MASTER_CUP_CUSTOM_TYPES
+            if int(self._master_cup_custom_targets.get(name, 0)) > 0
+        ]
+        return "计划：" + ("、".join(parts) if parts else "未设置")
+
+    def _maybe_edit_master_cup_custom_targets(self, *_args) -> None:
+        if not hasattr(self, "combo_master_cup"):
+            return
+        cup_type = str(self.combo_master_cup.currentData() or self.combo_master_cup.currentText()).strip()
+        if cup_type != "自定义":
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("大师杯自定义黄胜次数")
+        layout = QGridLayout(dialog)
+        edits = {}
+        for row, name in enumerate(MASTER_CUP_CUSTOM_TYPES):
+            layout.addWidget(QLabel(name), row, 0)
+            edit = QLineEdit(str(self._master_cup_custom_targets.get(name, 0)))
+            edit.setValidator(QIntValidator(0, 999, dialog))
+            edit.setFixedWidth(70)
+            edits[name] = edit
+            layout.addWidget(edit, row, 1)
+        ok_button = QPushButton("确定")
+        cancel_button = QPushButton("取消")
+        layout.addWidget(ok_button, len(MASTER_CUP_CUSTOM_TYPES), 0)
+        layout.addWidget(cancel_button, len(MASTER_CUP_CUSTOM_TYPES), 1)
+        ok_button.clicked.connect(dialog.accept)
+        cancel_button.clicked.connect(dialog.reject)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self._master_cup_custom_targets = {
+                name: max(0, int(edits[name].text() or "0"))
+                for name in MASTER_CUP_CUSTOM_TYPES
+            }
+            self.master_cup_custom_plan_label.setText(self._format_master_cup_custom_plan())
+            self.log_message(f"🏆 已设置大师杯自定义目标：{self._format_master_cup_custom_plan()[3:]}", "INFO")
+        else:
+            self.combo_master_cup.blockSignals(True)
+            self.combo_master_cup.setCurrentIndex(0)
+            self.combo_master_cup.blockSignals(False)
+            self._update_master_cup_target_for_type()
 
     def on_run_selected_task(self):
         """下拉：扭蛋（默认）或 fix 脚本；次数框：执行遍数（默认 1）"""
@@ -1528,7 +1579,6 @@ class Dashboard(QWidget):
         self._emit_start(tasks)
 
     def on_run_daily(self):
-        include_tower = self.chk_daily_hero_tower.isChecked()
         variant = self._current_new_daily_variant()
         if self._is_daily_special_start(variant):
             self._start_daily_special_mode(variant)
@@ -1540,16 +1590,11 @@ class Dashboard(QWidget):
             "new_daily_start_step": start_step,
             "training_level": False,
             "use_foreground": self.chk_foreground.isChecked(),
-            "daily_include_hero_tower": include_tower,
             "skip_daily_exp_input": self.chk_skip_daily_exp_input.isChecked(),
         }
-        if include_tower:
-            tail = "方案1–9（方案9含勇者之塔）"
-        else:
-            tail = "方案1–9（方案9跳过勇者之塔）"
+        tail = "方案1–9（方案9跳过勇者之塔）"
         if variant != "1" or start_step > 1:
-            tower_text = "含勇者之塔" if include_tower else "跳过勇者之塔"
-            tail = f"方案{variant}第{start_step}步→9（方案9{tower_text}）"
+            tail = f"方案{variant}第{start_step}步→9（方案9跳过勇者之塔）"
         if variant == "1" and start_step == 1:
             tail = f"{tail}；含预选前置"
         self.log_message(f"📅 启动一键新日常（{tail}）", "SYSTEM")
@@ -1632,8 +1677,6 @@ class Dashboard(QWidget):
             except ValueError:
                 yellow_target = 36
         norm_mode = cup_type == "诺姆"
-        if norm_mode:
-            yellow_target = 10
         return {
             "master_cup_type": cup_type,
             "master_cup_yellow_target": yellow_target,
@@ -1642,6 +1685,7 @@ class Dashboard(QWidget):
                 and self.chk_master_cup_pre_setup.isChecked()
             ),
             "master_cup_norm_mode": norm_mode,
+            "master_cup_custom_targets": dict(self._master_cup_custom_targets),
         }
 
     def on_run_chip_gold_honor(self):
@@ -1722,15 +1766,8 @@ class Dashboard(QWidget):
         self._emit_start(tasks)
 
     def on_run_1v1_chaos_rotation(self):
-        """大乱斗×2 → 轮换/自定义"""
-        tasks = self._build_rotation_mode_tasks()
-        tasks["chaos_rotation_chain"] = True
-        self.log_message(
-            "⚔ 启动大乱斗×2 + 轮换/自定义（每场 30 分钟保护）",
-            "SYSTEM",
-        )
-        self._lock_ui()
-        self._emit_start(tasks)
+        """直接启动轮换/自定义。"""
+        self.start_rotation_mode()
 
     def on_run_shanni_energy(self):
         tasks = {
@@ -1754,7 +1791,7 @@ class Dashboard(QWidget):
             "use_foreground": self.chk_foreground.isChecked(),
         })
         pre_text = "；含前置" if tasks.get("master_cup_pre_setup") else ""
-        norm_text = "；固定击败568十次" if cup_type == "诺姆" else ""
+        norm_text = "；仅击败568" if cup_type == "诺姆" else ""
         self.log_message(f"🏆 启动大师杯：{cup_type}（还需黄胜 {yellow_target} 次后重连接轮换{pre_text}{norm_text}）", "SYSTEM")
         self._lock_ui()
         self._emit_start(tasks)
@@ -3062,7 +3099,7 @@ class Dashboard(QWidget):
             d = combo.currentData()
             if d in ("cycle", "default", "super_super_special"):
                 tier = "cycle"
-            elif d in ("high", "special", "super"):
+            elif d in ("mid", "high", "special", "super"):
                 tier = d
         return {"non_mantis_capsule_tier": tier}
 

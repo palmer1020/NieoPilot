@@ -1,0 +1,31 @@
+{
+    "key": "粉粉.B",
+    "category": "粉粉",
+    "name": "B",
+    "shape": "polygon",
+    "points": [
+        [
+            201,
+            405
+        ],
+        [
+            203,
+            405
+        ],
+        [
+            203,
+            407
+        ],
+        [
+            201,
+            407
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-06 05:37:07",
+        "desc": "map_recorder order=11"
+    }
+}

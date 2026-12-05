@@ -114,7 +114,7 @@ class HappyValleyReconnectTests(unittest.TestCase):
         drr.run_pre_daily_ocean_energy_handoff.assert_called_once()
         daily_chain.assert_called_once_with(
             False,
-            skip_hero_tower=False,
+            skip_hero_tower=True,
             from_daily_chain=True,
             start_variant="1",
             start_step=1,

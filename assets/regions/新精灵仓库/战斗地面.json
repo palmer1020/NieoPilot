@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.战斗地面",
+    "category": "新精灵仓库",
+    "name": "战斗地面",
+    "shape": "polygon",
+    "points": [
+        [
+            99,
+            239
+        ],
+        [
+            101,
+            239
+        ],
+        [
+            101,
+            241
+        ],
+        [
+            99,
+            241
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=1"
+    }
+}

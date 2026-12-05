@@ -1,0 +1,9 @@
+{
+    "key": "新精灵仓库.放生",
+    "category": "新精灵仓库",
+    "name": "放生",
+    "shape": "polygon",
+    "points": [[954, 524], [956, 524], [956, 526], [954, 526]],
+    "click": {"random": true},
+    "meta": {"created_at": "2026-09-10 11:25:00", "desc": "region_viewer"}
+}

@@ -32,7 +32,7 @@ _CSV_COLUMNS = [
     "capsule_special",
     "capsule_invincible",
     # 胶囊循环策略信息（便于分析轮换勾选是否生效）
-    "capsule_cycle_mode",   # default | mantis_legacy | special_only | super_only | high_only | custom
+    "capsule_cycle_mode",   # default | mantis_legacy | mid_only | high_only | super_only | special_only | custom
     "capsule_cycle_tiers",  # e.g. "super,special,super,super,special,super" or "special"
     "record_phase",  # single | battle_start=start（未收尾）| start/end 旧配对兼容
     "battle_instance_id",  # paired start row id；收尾后单行仍保留该 id 便于回溯
@@ -506,4 +506,3 @@ class BattleLogger:
             capsule_cycle_mode="",
             capsule_cycle_tiers="",
         )
-

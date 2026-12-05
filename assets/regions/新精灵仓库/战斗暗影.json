@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.战斗暗影",
+    "category": "新精灵仓库",
+    "name": "战斗暗影",
+    "shape": "polygon",
+    "points": [
+        [
+            279,
+            294
+        ],
+        [
+            281,
+            294
+        ],
+        [
+            281,
+            296
+        ],
+        [
+            279,
+            296
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=8"
+    }
+}

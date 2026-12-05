@@ -32,6 +32,7 @@ from core.nieo_mode_registry import (
     save_nieo_manifest,
     write_region_point,
 )
+from core.mode_naming import normalize_route_hint
 from core.utils import window_manager
 from tools.map_recorder import MapRecorderApp, MapRecorderOptions, expand_single_point
 
@@ -428,7 +429,10 @@ def main() -> None:
     if not route_hint or not route_hint.strip():
         print("已取消。")
         return
-    route_hint = route_hint.strip()
+    route_hint = normalize_route_hint(route_hint)
+    if not route_hint:
+        print("❌ 模式名称不能只有 to")
+        return
 
     map_a_raw = _prompt("地图 A", "地图 A ID（to 脚本后的入口/恢复图）：")
     map_b_raw = _prompt("地图 B", "地图 B ID（第一张挂机图）：")

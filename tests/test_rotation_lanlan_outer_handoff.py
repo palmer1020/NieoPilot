@@ -14,7 +14,9 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
         task_stop = threading.Event()
         daily_runner = SimpleNamespace(
             has_yilu_daily_record_today=lambda _now: True,
-            has_lanlan_daily_record_today=lambda _now: False,
+            has_lanlan_daily_record_today=lambda _now: self.fail(
+                "自动检查不应查询岚岚记录"
+            ),
         )
 
         def run_maintenance(**kwargs):
@@ -49,27 +51,24 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
         )
         runner._emit = lambda *_args, **_kwargs: None
         runner._sleep_abortable = lambda *_args, **_kwargs: None
+        def restore_rotation_swf(*_args, **_kwargs):
+            runner.invalidate_rotation_swf_sync_state("测试日常完成")
+            return True
+
+        runner._restore_rotation_swf_after_daily_maintenance = restore_rotation_swf
         return runner, calls, task_stop
 
-    def test_child_check_only_queues_lanlan(self):
+    def test_child_check_does_not_queue_lanlan(self):
         runner, calls, _task_stop = self._runner()
 
         handled = runner._maybe_run_hourly_yilu_lanlan_maintenance(
             defer_to_outer=True
         )
 
-        self.assertTrue(handled)
+        self.assertFalse(handled)
         self.assertEqual(calls, [])
-        self.assertEqual(
-            runner._pending_rotation_yilu_lanlan_maintenance,
-            {
-                "hour_key": "2026-07-28-01",
-                "run_yilu": False,
-                "run_lanlan": True,
-                "task_label": "岚岚",
-            },
-        )
-        self.assertIsNone(runner._rotation_yilu_lanlan_maintenance_key)
+        self.assertIsNone(runner._pending_rotation_yilu_lanlan_maintenance)
+        self.assertEqual(runner._rotation_yilu_lanlan_maintenance_key, "2026-07-28-01")
 
     def test_yilu_can_queue_during_entire_first_ten_minutes(self):
         runner, calls, _task_stop = self._runner()
@@ -90,13 +89,13 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
             {
                 "hour_key": "2026-07-28-01",
                 "run_yilu": True,
-                "run_lanlan": False,
                 "task_label": "依卢",
             },
         )
 
     def test_outer_failure_keeps_request_and_retries(self):
         runner, calls, _task_stop = self._runner((False, True))
+        runner.bot.daily_runner.has_yilu_daily_record_today = lambda _now: False
         runner._maybe_run_hourly_yilu_lanlan_maintenance(
             defer_to_outer=True
         )
@@ -117,6 +116,31 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
         self.assertIsNone(
             runner._pending_rotation_yilu_lanlan_maintenance
         )
+        self.assertEqual(
+            runner._rotation_yilu_lanlan_maintenance_key,
+            "2026-07-28-01",
+        )
+
+    def test_capture_record_after_failure_clears_yilu_without_reconnect(self):
+        runner, calls, _task_stop = self._runner((False,))
+        restored = []
+        runner._pending_rotation_yilu_lanlan_maintenance = {
+            "hour_key": "2026-07-28-01",
+            "run_yilu": True,
+            "run_lanlan": False,
+            "task_label": "依卢",
+        }
+        runner.bot.daily_runner.has_yilu_capture_record_today = lambda _now: True
+        runner._restore_rotation_swf_after_daily_maintenance = (
+            lambda reason: restored.append(reason) or True
+        )
+
+        handled = runner._run_rotation_pre_entry_maintenance()
+
+        self.assertTrue(handled)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(restored, ["整点补跑-依卢-记录确认"])
+        self.assertIsNone(runner._pending_rotation_yilu_lanlan_maintenance)
         self.assertEqual(
             runner._rotation_yilu_lanlan_maintenance_key,
             "2026-07-28-01",
@@ -144,7 +168,7 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
             "2026-07-28-01",
         )
 
-    def test_expired_yilu_preserves_paired_lanlan(self):
+    def test_expired_yilu_discards_legacy_paired_lanlan(self):
         runner, calls, _task_stop = self._runner()
         runner._pending_rotation_yilu_lanlan_maintenance = {
             "hour_key": "2026-07-28-01",
@@ -159,14 +183,13 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
         handled = runner._run_rotation_pre_entry_maintenance()
 
         self.assertTrue(handled)
-        self.assertEqual(len(calls), 1)
-        self.assertFalse(calls[0]["run_yilu"])
-        self.assertTrue(calls[0]["run_lanlan"])
-        self.assertIsNone(calls[0]["yilu_deadline"])
+        self.assertEqual(calls, [])
         self.assertIsNone(runner._pending_rotation_yilu_lanlan_maintenance)
 
     def test_yilu_failure_crossing_deadline_does_not_retry(self):
         runner, calls, _task_stop = self._runner((False,))
+        restored = []
+        runner.bot.daily_runner.has_yilu_capture_record_today = lambda _now: False
         current = [
             datetime(2026, 7, 28, 1, 9, 50, tzinfo=timezone(timedelta(hours=8)))
         ]
@@ -186,6 +209,9 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
             return False
 
         runner.bot.run_hourly_yilu_lanlan_maintenance = fail_after_deadline
+        runner._restore_rotation_swf_after_daily_maintenance = (
+            lambda reason: restored.append(reason) or True
+        )
 
         handled = runner._run_rotation_pre_entry_maintenance()
 
@@ -195,10 +221,12 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
             calls[0]["yilu_deadline"],
             datetime(2026, 7, 28, 1, 10, tzinfo=timezone(timedelta(hours=8))),
         )
+        self.assertEqual(restored, ["整点补跑-依卢-截止退出"])
         self.assertIsNone(runner._pending_rotation_yilu_lanlan_maintenance)
 
     def test_maintenance_invalidates_previous_rotation_swf_owner(self):
         runner, _calls, _task_stop = self._runner()
+        runner.bot.daily_runner.has_yilu_daily_record_today = lambda _now: False
         runner._rotation_swf_synced_mode = "rare:埃尔特"
         runner._wild_swf_synced_key = "埃尔特"
         runner._maybe_run_hourly_yilu_lanlan_maintenance(
@@ -208,6 +236,57 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
         handled = runner._run_rotation_pre_entry_maintenance()
 
         self.assertTrue(handled)
+        self.assertIsNone(runner._rotation_swf_synced_mode)
+        self.assertIsNone(runner._wild_swf_synced_key)
+
+    def test_completed_daily_immediately_restores_rotation_swf(self):
+        runner, _calls, _task_stop = self._runner()
+        restored = []
+        runner.bot.daily_runner.has_yilu_daily_record_today = lambda _now: False
+        runner._restore_rotation_swf_after_daily_maintenance = (
+            lambda reason: restored.append(reason) or True
+        )
+        runner._maybe_run_hourly_yilu_lanlan_maintenance(
+            defer_to_outer=True
+        )
+
+        handled = runner._run_rotation_pre_entry_maintenance()
+
+        self.assertTrue(handled)
+        self.assertEqual(restored, ["整点补跑-依卢"])
+
+    def test_restore_daily_swf_forces_detected_rotation_mode(self):
+        runner, _calls, _task_stop = self._runner()
+        sync_calls = []
+        runner._rotation_swf_synced_mode = "rare:埃尔特"
+        runner._wild_swf_synced_key = "埃尔特"
+        runner._detect_rotation_mode = lambda **_kwargs: (
+            "mantis",
+            datetime.now(timezone.utc),
+        )
+        runner._sync_swf_for_rotation_segment = (
+            lambda mode, **kwargs: sync_calls.append((mode, kwargs)) or True
+        )
+        del runner._restore_rotation_swf_after_daily_maintenance
+
+        restored = runner._restore_rotation_swf_after_daily_maintenance(
+            "整点补跑-依卢"
+        )
+
+        self.assertTrue(restored)
+        self.assertEqual(
+            sync_calls,
+            [
+                (
+                    "mantis",
+                    {
+                        "log_tag": "整点补跑-依卢后恢复轮换SWF",
+                        "force": True,
+                        "runtime_subset": True,
+                    },
+                )
+            ],
+        )
         self.assertIsNone(runner._rotation_swf_synced_mode)
         self.assertIsNone(runner._wild_swf_synced_key)
 
@@ -243,10 +322,11 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
 
     def test_outer_consumes_restart_request_and_keeps_pending(self):
         runner, calls, task_stop = self._runner()
+        runner.bot.daily_runner.has_yilu_daily_record_today = lambda _now: False
 
         def request_restart(**kwargs):
             calls.append(dict(kwargs))
-            runner._request_mode_restart(task_stop, "岚岚战斗失败")
+            runner._request_mode_restart(task_stop, "依卢战斗失败")
             return False
 
         runner.bot.run_hourly_yilu_lanlan_maintenance = request_restart
@@ -302,6 +382,47 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
             runner._pending_rotation_full_chain_maintenance
         )
 
+    def test_full_chain_no_daily_action_still_revalidates_rotation_swf(self):
+        runner, _calls, _task_stop = self._runner()
+        restored = []
+        runner._rotation_full_daily_maintenance = True
+        runner._pending_rotation_full_chain_maintenance = {
+            "hour_key": "2026-07-28-07"
+        }
+        runner._hourly_daily_maintenance_retry_count = 0
+        runner._hourly_daily_maintenance_retry_not_before = 0.0
+        runner.bot.run_rotation_startup_daily_precheck = lambda **_kwargs: True
+        runner.bot._rotation_full_chain_scan_failed_labels = []
+        runner.bot._rotation_full_chain_scan_handled = False
+        runner._restore_rotation_swf_after_daily_maintenance = (
+            lambda reason: restored.append(reason) or True
+        )
+
+        handled = runner._run_rotation_pre_entry_maintenance()
+
+        self.assertTrue(handled)
+        self.assertEqual(restored, ["整点完整日常链"])
+        self.assertIsNone(runner._pending_rotation_full_chain_maintenance)
+
+    def test_full_chain_retry_limit_restores_swf_before_rotation(self):
+        runner, _calls, _task_stop = self._runner()
+        restored = []
+        runner._rotation_full_daily_maintenance = True
+        runner._pending_rotation_full_chain_maintenance = {
+            "hour_key": "2026-07-28-07"
+        }
+        runner._hourly_daily_maintenance_retry_count = 20
+        runner._hourly_daily_maintenance_retry_not_before = 0.0
+        runner._restore_rotation_swf_after_daily_maintenance = (
+            lambda reason: restored.append(reason) or True
+        )
+
+        handled = runner._run_rotation_pre_entry_maintenance()
+
+        self.assertTrue(handled)
+        self.assertEqual(restored, ["整点完整日常链重试结束"])
+        self.assertIsNone(runner._pending_rotation_full_chain_maintenance)
+
     def test_full_chain_restart_request_is_consumed_by_outer(self):
         runner, _calls, task_stop = self._runner()
         runner._rotation_full_daily_maintenance = True
@@ -334,7 +455,7 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
     def test_rotation_main_runs_maintenance_after_child_returns(self):
         runner, _calls, task_stop = self._runner()
         events = []
-        swf_runtime_subset_calls = []
+        swf_sync_calls = []
         runner.reset_swf_sync_state = lambda: None
         runner._resolve_rotation_rare_profile = lambda _slot: SimpleNamespace(
             name="埃尔特"
@@ -344,8 +465,11 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
             datetime.now(timezone.utc) + timedelta(hours=1),
         )
         def sync_segment(*_args, **kwargs):
-            swf_runtime_subset_calls.append(
-                bool(kwargs.get("runtime_subset"))
+            swf_sync_calls.append(
+                (
+                    bool(kwargs.get("runtime_subset")),
+                    bool(kwargs.get("force")),
+                )
             )
             return True
 
@@ -388,9 +512,8 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
                 events.append("child_enter")
                 runner._pending_rotation_yilu_lanlan_maintenance = {
                     "hour_key": "2026-07-28-01",
-                    "run_yilu": False,
-                    "run_lanlan": True,
-                    "task_label": "岚岚",
+                    "run_yilu": True,
+                    "task_label": "依卢",
                 }
                 events.append("child_return")
                 return False
@@ -412,7 +535,7 @@ class RotationLanlanOuterHandoffTests(unittest.TestCase):
             events,
             ["child_enter", "child_return", "maintenance", "next_child"],
         )
-        self.assertEqual(swf_runtime_subset_calls, [False, True])
+        self.assertEqual(swf_sync_calls, [(False, True), (True, False)])
 
 
 if __name__ == "__main__":

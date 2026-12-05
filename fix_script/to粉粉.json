@@ -1,0 +1,447 @@
+{
+    "name": "to粉粉",
+    "create_time": "2026-09-06 05:28:24",
+    "steps": [
+        {
+            "action": "click",
+            "x": 46,
+            "y": 645,
+            "delay": 1,
+            "desc": "Step 1 地图"
+        },
+        {
+            "action": "click",
+            "x": 900,
+            "y": 300,
+            "delay": 1.72,
+            "desc": "Step 2 第四星系"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.45,
+            "desc": "Step 3 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        },
+        {
+            "action": "click",
+            "x": 225,
+            "y": 265,
+            "delay": 0.01,
+            "desc": "Step 4 怀特星"
+        }
+    ]
+}

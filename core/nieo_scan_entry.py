@@ -558,10 +558,9 @@ def entry_click_loop(
                 time.sleep(0.1)
                 continue
             time.sleep(0.3)
-            entry_deadline = time.time() + timeout_s
             last_click_time = 0.0
             runner._emit(
-                f"✅ 随机校准组{fallback_idx}已点击，继续点击变化点（倒计时重置 {timeout_s:.0f}s）",
+                f"✅ 随机校准组{fallback_idx}已点击，继续点击变化点（保留原入战截止时间）",
                 "INFO",
             )
             continue

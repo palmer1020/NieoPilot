@@ -1,0 +1,24 @@
+{
+    "schema": "nieopilot_wild_mode_v1",
+    "slug": "粉粉",
+    "name": "粉粉(775)",
+    "route_hint": "粉粉",
+    "to_script": "to粉粉",
+    "map_a_id": 479,
+    "map_b_id": 445,
+    "map_entry_stem": "479to445",
+    "target_pet_ids": [
+        775
+    ],
+    "target_mp3_ids": [
+        775
+    ],
+    "delete_swf_ids": [
+        766,
+        767,
+        768
+    ],
+    "import_from": null,
+    "skip_route_points": [],
+    "create_time": "2026-09-06 05:37:08"
+}

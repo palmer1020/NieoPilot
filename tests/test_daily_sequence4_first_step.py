@@ -8,69 +8,9 @@ from core.dar_route_runner import DarRouteRunner
 
 
 class DailySequence4FirstStepTests(unittest.TestCase):
-    def test_first_step_runs_bag_setup_before_returning_to_base(self) -> None:
+    def test_first_step_returns_to_base_without_bag_setup(self) -> None:
         calls = []
-        stop_event = threading.Event()
-
-        class FakeDarRunner:
-            def run_refresh_login_until_map(
-                self,
-                use_foreground,
-                event,
-                *,
-                include_base_and_map_gate,
-            ):
-                self.assert_event = event
-                calls.append(("refresh", include_base_and_map_gate))
-                return True
-
-        drr = FakeDarRunner()
-        bot = SimpleNamespace(
-            dar_route_runner=drr,
-            stop_current=False,
-        )
-        runner = DailyRunner(bot)
-        runner._new_daily_stop_event = lambda: stop_event
-        runner._new_daily_clear_backpack = (
-            lambda use_foreground, *, log_tag, close_after: (
-                calls.append(("clear", log_tag, close_after)) or True
-            )
-        )
-
-        def take_pets(
-            use_foreground,
-            *,
-            category,
-            reverse_positions,
-            right_clicks,
-            log_tag,
-            reverse_order,
-            include_jita,
-            jita_first,
-            from_open_bag,
-        ):
-            calls.append(
-                (
-                    "pick",
-                    category,
-                    reverse_positions,
-                    include_jita,
-                    jita_first,
-                    from_open_bag,
-                )
-            )
-            return True
-
-        runner._new_daily_warehouse_take_reverse_positions = take_pets
-        runner._new_daily_follow_then_return_pet_one = (
-            lambda use_foreground, *, log_tag, bag_already_open: (
-                calls.append(("follow_one_return", log_tag, bag_already_open))
-                or True
-            )
-        )
-        runner._new_daily_follow_then_return_purple = (
-            lambda *_args, **_kwargs: self.fail("方案4第一步不得再依赖紫色跟随")
-        )
+        runner = DailyRunner(SimpleNamespace(stop_current=False))
         runner._new_daily_base_gate_and_confirm = (
             lambda regions, use_foreground, *, log_tag: calls.append(("base", log_tag))
             or True
@@ -79,92 +19,18 @@ class DailySequence4FirstStepTests(unittest.TestCase):
             lambda regions, key, use_foreground: calls.append(("base_right", key)) or True
         )
 
-        with patch("core.daily_runner.time.sleep", return_value=None):
-            ok = runner._new_daily_sequence4_first_step(
-                {},
-                False,
-                log_tag="test",
-            )
+        ok = runner._new_daily_sequence4_first_step({}, False, log_tag="test")
 
         self.assertTrue(ok)
-        self.assertEqual(
-            [item[0] for item in calls],
-            ["refresh", "clear", "pick", "follow_one_return", "base", "base_right"],
-        )
-        self.assertEqual(calls[0], ("refresh", False))
-        self.assertEqual(calls[1][2], False)
-        self.assertEqual(
-            calls[2],
-            ("pick", "普通系", (3, 5, 12), True, True, True),
-        )
-        self.assertTrue(calls[3][2])
-
-    def test_first_step_from_previous_variant_skips_only_reconnect(self) -> None:
-        calls = []
-        stop_event = threading.Event()
-
-        class FakeDarRunner:
-            def run_refresh_login_until_map(self, *_args, **_kwargs):
-                calls.append("refresh")
-                return True
-
-            def _close_pet_bag_with_verify(self, *_args, **_kwargs):
-                calls.append("close_bag")
-
-        runner = DailyRunner(
-            SimpleNamespace(
-                dar_route_runner=FakeDarRunner(),
-                stop_current=False,
-            )
-        )
-        runner._new_daily_stop_event = lambda: stop_event
-        runner._new_daily_clear_backpack = (
-            lambda *_args, **_kwargs: calls.append("clear") or True
-        )
-        runner._new_daily_warehouse_take_reverse_positions = (
-            lambda *_args, **_kwargs: calls.append("pick") or True
-        )
-        runner._new_daily_follow_then_return_pet_one = (
-            lambda *_args, **_kwargs: self.fail("顺接不得重新设置机塔跟随")
-        )
-        runner._new_daily_follow_then_return_purple = (
-            lambda *_args, **_kwargs: self.fail("顺接不得扫描紫色")
-        )
-        runner._new_daily_base_gate_and_confirm = (
-            lambda *_args, **_kwargs: calls.append("base") or True
-        )
-        runner._click_region_safe = (
-            lambda *_args, **_kwargs: calls.append("base_right") or True
-        )
-
-        with patch("core.daily_runner.time.sleep", return_value=None):
-            ok = runner._new_daily_sequence4_first_step(
-                {},
-                False,
-                log_tag="test",
-                reconnect_before_setup=False,
-                inherit_jita_follow=True,
-            )
-
-        self.assertTrue(ok)
-        self.assertNotIn("refresh", calls)
         self.assertEqual(
             calls,
-            ["clear", "pick", "close_bag", "base", "base_right"],
+            [("base", "test·基地"), ("base_right", "日常.基地右侧")],
         )
 
-    def test_sequence4_dispatch_reconnects_only_when_it_is_chain_entry(self) -> None:
+    def test_sequence4_dispatch_has_no_party_setup_flags(self) -> None:
         runner = DailyRunner(SimpleNamespace(stop_current=False))
         calls = []
-        runner.run_new_daily_sequence_4 = (
-            lambda *_args, **kwargs: calls.append(
-                (
-                    kwargs["reconnect_first_step"],
-                    kwargs["inherit_jita_follow"],
-                )
-            )
-            or True
-        )
+        runner.run_new_daily_sequence_4 = lambda *_args, **kwargs: calls.append(kwargs) or True
 
         self.assertTrue(
             runner.run_new_daily_mode(
@@ -194,10 +60,7 @@ class DailySequence4FirstStepTests(unittest.TestCase):
             )
         )
 
-        self.assertEqual(
-            calls,
-            [(True, False), (False, True), (True, False)],
-        )
+        self.assertEqual(calls, [{"start_step": 1}] * 3)
 
     def test_cut_in_picks_jita_before_normal_pets(self) -> None:
         calls = []

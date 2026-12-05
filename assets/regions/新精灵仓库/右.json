@@ -1,0 +1,9 @@
+{
+    "key": "新精灵仓库.右",
+    "category": "新精灵仓库",
+    "name": "右",
+    "shape": "polygon",
+    "points": [[657, 506], [659, 506], [659, 508], [657, 508]],
+    "click": {"random": true},
+    "meta": {"created_at": "2026-09-10 11:25:00", "desc": "region_viewer"}
+}

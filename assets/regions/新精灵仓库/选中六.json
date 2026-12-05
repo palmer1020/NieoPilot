@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.选中六",
+    "category": "新精灵仓库",
+    "name": "选中六",
+    "shape": "polygon",
+    "points": [
+        [
+            734,
+            203
+        ],
+        [
+            736,
+            203
+        ],
+        [
+            736,
+            205
+        ],
+        [
+            734,
+            205
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:55:00",
+        "desc": "selection probe row=1"
+    }
+}

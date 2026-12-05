@@ -1,0 +1,19 @@
+{
+    "key": "新精灵仓库.打开",
+    "category": "新精灵仓库",
+    "name": "打开",
+    "shape": "polygon",
+    "points": [
+        [1144, 196],
+        [1146, 196],
+        [1146, 198],
+        [1144, 198]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:40:00",
+        "desc": "same entry as 精灵仓库.打开"
+    }
+}

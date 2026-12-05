@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.光神秘",
+    "category": "新精灵仓库",
+    "name": "光神秘",
+    "shape": "polygon",
+    "points": [
+        [
+            99,
+            349
+        ],
+        [
+            101,
+            349
+        ],
+        [
+            101,
+            351
+        ],
+        [
+            99,
+            351
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=9"
+    }
+}

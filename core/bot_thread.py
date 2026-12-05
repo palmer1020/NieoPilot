@@ -67,6 +67,16 @@ class _DeadlineStopEvent(threading.Event):
             time.sleep(0.05)
         return True
 
+
+class _FinishCurrentTask(BaseException):
+    """Leave the active-task dispatch and run the engine's normal cleanup path.
+
+    This intentionally derives from ``BaseException`` so the many mode-local
+    ``except Exception`` handlers do not turn an ordinary task finish into an
+    error and accidentally keep dispatching the same active task.
+    """
+
+
 # 已移除 CalibrationTestRunner（438测试功能已删除）
 
 
@@ -945,7 +955,7 @@ class BotWorker(QThread):
                 sync_runtime_pet_254_base,
             )
 
-            use_union = self._task_swf_should_use_union()
+            use_union = bool(runtime_subset or self._task_swf_should_use_union())
             base_sync = (
                 sync_runtime_pet_254_base
                 if use_union
@@ -1172,6 +1182,45 @@ class BotWorker(QThread):
             self.emit_and_log(f"❌ [整点补跑-{task_name}SWF] 准备异常：{e}", "ERROR")
             return False
 
+    def _reconnect_after_lanlan_party_change(
+        self,
+        use_foreground: bool,
+        stop_event: threading.Event,
+        *,
+        log_tag: str,
+    ) -> bool:
+        """Reload fight SWF after Lanlan's bag party has been rebuilt.
+
+        Pet SWF files can be replaced while the Flash client is alive.  The
+        first battle may then keep stale color resources (notably old cyan
+        197) until the client is refreshed, even though the bag scan is
+        already correct.  Reconnect once after the final party change so the
+        battle UI and the six-pet layout use the same resource generation.
+        """
+        self.emit_and_log(
+            f"🔄 [{log_tag}] 换宠/恢复完成，强制刷新重连一次以重新加载岚岚SWF",
+            "SYSTEM",
+        )
+        self._clear_game_tmp_cache(log_tag=f"{log_tag}·重连前")
+        ok = bool(
+            self.dar_route_runner.run_refresh_login_until_map(
+                use_foreground,
+                stop_event,
+                include_base_and_map_gate=True,
+            )
+        )
+        if not ok:
+            self.emit_and_log(
+                f"❌ [{log_tag}] 换宠后强制刷新重连失败",
+                "ERROR",
+            )
+            return False
+        self.emit_and_log(
+            f"✅ [{log_tag}] 换宠后强制刷新重连完成，继续岚岚流程",
+            "SUCCESS",
+        )
+        return True
+
     def run_hourly_yilu_lanlan_maintenance(
         self,
         *,
@@ -1182,7 +1231,18 @@ class BotWorker(QThread):
         runtime_subset: bool = True,
         yilu_deadline: Optional[datetime] = None,
     ) -> bool:
-        """Run missing hourly dailies, then the lower-priority weekend release."""
+        """Run the hourly Yilu check, then the lower-priority weekend release.
+
+        ``run_lanlan`` remains in the signature only for callers saved before
+        the scheduling policy changed.  Lanlan is a manual-only task now and
+        must never be launched by the automatic daily checker.
+        """
+        if run_lanlan:
+            self.emit_and_log(
+                "ℹ️ [整点补跑] 岚岚已改为仅手动执行，本次自动检查跳过岚岚",
+                "INFO",
+            )
+        run_lanlan = False
         if not run_yilu and not run_lanlan and not run_weekend_release:
             return True
         if self.stop_current or self._stop_event.is_set():
@@ -1213,6 +1273,15 @@ class BotWorker(QThread):
             run_lanlan = False
         if not run_yilu and not run_lanlan and not run_weekend_release:
             return True
+
+        if run_weekend_release and not run_yilu and not run_lanlan:
+            # 放生是唯一待办时，由其自身执行一次轻量重连；不要先走一层
+            # 依卢/岚岚维护重连再重复进入放生重连。
+            return self._run_weekend_release_for_rotation_precheck(
+                use_foreground,
+                runtime_subset=runtime_subset,
+                already_reconnected=False,
+            )
 
         task_labels = "+".join(
             label
@@ -1342,7 +1411,16 @@ class BotWorker(QThread):
                 base_pet_id=67 if int(lanlan_pet_id) != 1459 else 197,
                 verify_primary_166=int(lanlan_pet_id) != 683,
             )
-            if not party_ok or not self.daily_runner.run_lanlan_mode(use_foreground=use_foreground):
+            if not party_ok:
+                self.emit_and_log("❌ [整点补跑] 岚岚未完成", "ERROR")
+                return False
+            if not self._reconnect_after_lanlan_party_change(
+                use_foreground,
+                self._stop_event,
+                log_tag="整点补跑-岚岚前置",
+            ):
+                return False
+            if not self.daily_runner.run_lanlan_mode(use_foreground=use_foreground):
                 self.emit_and_log("❌ [整点补跑] 岚岚未完成", "ERROR")
                 return False
             if int(lanlan_pet_id) != 1459:
@@ -1368,6 +1446,7 @@ class BotWorker(QThread):
             if not self._run_weekend_release_for_rotation_precheck(
                 use_foreground,
                 runtime_subset=True,
+                already_reconnected=True,
             ):
                 self.emit_and_log("❌ [整点补跑] 周末放生未完成", "ERROR")
                 return False
@@ -1392,6 +1471,7 @@ class BotWorker(QThread):
         use_foreground: bool,
         *,
         runtime_subset: bool = True,
+        already_reconnected: bool = False,
     ) -> bool:
         """Run the weekend-only release after Yilu/Lanlan and record success."""
         now = self.daily_runner._beijing_now()
@@ -1405,21 +1485,32 @@ class BotWorker(QThread):
             "一键放生", runtime_subset=runtime_subset
         ):
             return False
-        self._clear_game_tmp_cache(log_tag="周末放生前置")
-        if not self.dar_route_runner.run_refresh_login_until_map(
-            use_foreground,
-            self._stop_event,
-            include_base_and_map_gate=False,
-        ):
-            self.emit_and_log("❌ [周末放生] 刷新登录/屏蔽失败", "ERROR")
-            return False
+        if already_reconnected:
+            self.emit_and_log("➡️ [周末放生] 复用依卢/岚岚维护的当前连接", "SYSTEM")
+        else:
+            self._clear_game_tmp_cache(log_tag="周末放生前置")
+            if not self.dar_route_runner.run_refresh_login_until_map(
+                use_foreground,
+                self._stop_event,
+                include_base_and_map_gate=False,
+            ):
+                self.emit_and_log("❌ [周末放生] 刷新登录/屏蔽失败", "ERROR")
+                return False
         if not self.daily_runner.run_one_click_release_mode(
             use_foreground=use_foreground
         ):
             self.emit_and_log("❌ [周末放生] 一键放生未完成", "ERROR")
             return False
+        get_summary = getattr(self.daily_runner, "get_last_one_click_release_summary", None)
+        summary = get_summary() if callable(get_summary) else None
+        if not isinstance(summary, dict):
+            self.emit_and_log("❌ [周末放生] 放生完成但未取得各系统计，不写完成记录", "ERROR")
+            return False
         if not self.daily_runner.append_one_click_release_weekly_record(
-            note="轮换周末低优先度检查"
+            note="轮换周末低优先度检查",
+            automatic_weekend=True,
+            released_total=summary.get("released_total"),
+            released_by_category=summary.get("released_by_category"),
         ):
             self.emit_and_log("❌ [周末放生] 放生完成但周记录写入失败", "ERROR")
             return False
@@ -1493,7 +1584,7 @@ class BotWorker(QThread):
         tasks: dict,
         *,
         allow_zero: bool = False,
-    ) -> tuple[str, int, bool, bool]:
+    ) -> tuple[str, int, bool, bool, dict]:
         cup_type = str(tasks.get("master_cup_type") or "水系").strip() or "水系"
         yellow_target = self._parse_int(
             tasks.get("master_cup_yellow_target", 36), 36
@@ -1502,9 +1593,8 @@ class BotWorker(QThread):
             yellow_target = 36
         pre_setup = bool(tasks.get("master_cup_pre_setup"))
         norm_mode = cup_type == "诺姆"
-        if norm_mode:
-            yellow_target = 10
-        return cup_type, yellow_target, pre_setup, norm_mode
+        custom_targets = dict(tasks.get("master_cup_custom_targets") or {})
+        return cup_type, yellow_target, pre_setup, norm_mode, custom_targets
 
     def _run_configured_master_cup(
         self,
@@ -1513,7 +1603,7 @@ class BotWorker(QThread):
         *,
         log_context: str = "大师杯",
     ) -> bool:
-        cup_type, yellow_target, pre_setup, norm_mode = (
+        cup_type, yellow_target, pre_setup, norm_mode, custom_targets = (
             self._master_cup_settings_from_tasks(tasks)
         )
         self.emit_and_log(
@@ -1531,6 +1621,7 @@ class BotWorker(QThread):
                 yellow_target_count=yellow_target,
                 pre_setup=pre_setup,
                 norm_mode=norm_mode,
+                custom_targets=custom_targets,
             )
         )
         if ok:
@@ -1558,12 +1649,16 @@ class BotWorker(QThread):
                 "SUCCESS",
             )
             return True
-        cup_type, yellow_target, pre_setup, norm_mode = (
+        cup_type, yellow_target, pre_setup, norm_mode, _custom_targets = (
             self._master_cup_settings_from_tasks(tasks, allow_zero=True)
         )
-        if yellow_target == 0:
+        custom_target_count = sum(
+            max(0, self._parse_int(value, 0))
+            for value in _custom_targets.values()
+        ) if cup_type == "自定义" else None
+        if yellow_target == 0 or (cup_type == "自定义" and custom_target_count == 0):
             self.emit_and_log(
-                "⏭️ [一键周常前置-大师杯] 场次=0，按配置跳过大师杯；"
+                "⏭️ [一键周常前置-大师杯] 大师杯目标场次=0，按配置跳过大师杯；"
                 "不准备SWF、不进入大师杯、不写完成记录，继续执行周常",
                 "INFO",
             )
@@ -1836,31 +1931,19 @@ class BotWorker(QThread):
         *,
         runtime_switch: bool = False,
     ) -> bool:
-        """Run only the missing scheduled dailies before entering rotation mode."""
+        """Run only Yilu and weekend-release checks before rotation mode."""
         self._rotation_full_chain_scan_handled = False
         self._rotation_full_chain_scan_failed_labels = []
         now = self.daily_runner._beijing_now()
         yilu_done = self.daily_runner.has_yilu_daily_record_today(now)
-        lanlan_done = self.daily_runner.has_lanlan_daily_record_today(now)
-        mantis_done = self.daily_runner.has_light_mantis_weekly_record(now)
-        daily_done = self.daily_runner.has_one_click_daily_complete_today(now)
-        hatch_due_state = self.daily_runner.hatch_one_click_daily_due_state(now)
-        hatch_daily_due = bool(hatch_due_state.get("due"))
-        lanlan_target = self._lanlan_cyan_pet_for_current_time(now)
 
         yilu_window_open = 0 <= int(now.minute) < 10
         run_yilu = (not yilu_done) and yilu_window_open
-        run_lanlan = (not lanlan_done) and lanlan_target is not None
-        run_mantis = not mantis_done
-        run_daily = (not daily_done) and hatch_daily_due
         run_weekend_release = self._weekend_release_due(now)
         labels = [
             label
             for enabled, label in (
                 (run_yilu, "依卢"),
-                (run_lanlan, "岚岚"),
-                (run_daily, "一键日常"),
-                (run_mantis, "光螳螂"),
                 (run_weekend_release, "周末放生"),
             )
             if enabled
@@ -1868,11 +1951,7 @@ class BotWorker(QThread):
         self.emit_and_log(
             "📋 [轮换前置] 状态："
             f"依卢={'已完成' if yilu_done else ('待执行' if yilu_window_open else '等待下个整点前10分钟')}，"
-            f"岚岚={'已完成' if lanlan_done else ('待执行' if lanlan_target is not None else '不在预定时间')}，"
-            f"光螳螂={'本周已完成' if mantis_done else '本周待执行'}，"
-            f"一键日常={'已完成' if daily_done else ('待执行' if hatch_daily_due else '跳过')}，"
-            f"周末放生={'本周待执行' if run_weekend_release else ('本周已完成' if int(now.weekday()) in (5, 6) else '非周末跳过')}，"
-            f"孵化判断={hatch_due_state.get('reason')}",
+            f"周末放生={'本周待执行' if run_weekend_release else ('本周已完成' if int(now.weekday()) in (5, 6) else '非周末跳过')}",
             "SYSTEM",
         )
         if not labels:
@@ -1882,19 +1961,20 @@ class BotWorker(QThread):
 
         failed_labels = []
         runtime_subset = bool(runtime_switch)
-        if run_yilu or run_lanlan:
+        if run_yilu or run_weekend_release:
             maintenance_ok = self.run_hourly_yilu_lanlan_maintenance(
                 use_foreground=use_foreground,
                 run_yilu=run_yilu,
-                run_lanlan=run_lanlan,
+                run_lanlan=False,
+                run_weekend_release=run_weekend_release,
                 runtime_subset=runtime_subset,
             )
             runtime_subset = True
             if not maintenance_ok:
-                failed_labels.append("依卢/岚岚")
-                if not self._continue_rotation_precheck_after_failure("依卢/岚岚"):
+                failed_labels.append("依卢/周末放生")
+                if not self._continue_rotation_precheck_after_failure("依卢/周末放生"):
                     return False
-        if run_weekend_release:
+        if run_weekend_release and not maintenance_ok:
             release_ok = self._run_weekend_release_for_rotation_precheck(
                 use_foreground,
                 runtime_subset=runtime_subset,
@@ -1903,25 +1983,6 @@ class BotWorker(QThread):
             if not release_ok:
                 failed_labels.append("周末放生")
                 if not self._continue_rotation_precheck_after_failure("周末放生"):
-                    return False
-        if run_daily:
-            daily_ok = self._run_one_click_daily_for_rotation_precheck(
-                use_foreground,
-                runtime_subset=runtime_subset,
-            )
-            runtime_subset = True
-            if not daily_ok:
-                failed_labels.append("一键日常")
-                if not self._continue_rotation_precheck_after_failure("一键日常"):
-                    return False
-        if run_mantis:
-            mantis_ok = self._run_light_mantis_for_rotation_precheck(
-                use_foreground,
-                runtime_subset=runtime_subset,
-            )
-            if not mantis_ok:
-                failed_labels.append("光螳螂")
-                if not self._continue_rotation_precheck_after_failure("光螳螂"):
                     return False
         if failed_labels:
             self._rotation_full_chain_scan_failed_labels = list(failed_labels)
@@ -1936,11 +1997,9 @@ class BotWorker(QThread):
     @staticmethod
     def _master_cup_cyan_pet_for_cup(cup_type: str) -> Optional[int]:
         cup = str(cup_type or "").strip()
-        if cup == "飞行系":
-            return 268
         if cup == "诺姆":
             return 40
-        if cup in MASTER_CUP_568_TYPES:
+        if cup == "自定义" or cup in MASTER_CUP_568_TYPES:
             return 568
         return None
 
@@ -1951,7 +2010,10 @@ class BotWorker(QThread):
             cyan_ids.add(int(cup_cyan))
         if norm_mode:
             cyan_ids.add(40)
-        if not self._sync_all_pet_254_base_or_stop("大师杯SWF基线"):
+        if not self._sync_all_pet_254_base_or_stop(
+            "大师杯SWF基线",
+            runtime_subset=True,
+        ):
             return False
         try:
             from core.swf_resource_ops import sync_master_cup_pet_254_set
@@ -2054,7 +2116,18 @@ class BotWorker(QThread):
             if not ok:
                 self.stop_current = True
                 self._stop_event.set()
-            return bool(ok)
+                return False
+            if not self._prepare_happy_valley_swf_or_stop():
+                self.emit_and_log(
+                    f"❌ [一键日常外层·第{attempt}轮] 1/1启动前欢乐谷SWF准备失败",
+                    "ERROR",
+                )
+                return False
+            self.emit_and_log(
+                f"✅ [一键日常外层·第{attempt}轮] 1/1启动前已复用欢乐谷SWF配置",
+                "SUCCESS",
+            )
+            return True
         except Exception as exc:
             self.emit_and_log(
                 f"❌ [一键日常外层·第{attempt}轮] 删除198异常：{exc}",
@@ -2166,7 +2239,7 @@ class BotWorker(QThread):
                 "bag_putback_test_mode",
                 "new_daily_mode",
                 "run_script", "gacha_test", "hero_tower", "shanni_energy_drain",
-                "master_cup_mode", "chaos_rotation_chain",
+                "master_cup_mode",
                 "chaos_battle_x2", "1v1_x2", "exp_minor_battle",
                 "nono_soul_fusion_check", "hatch_start_mode", "collection_daily_mode", "daily_start_mode", "psychic_exp_purple_mode", "fusion_mode",
                 "training_level", "training_until_level", "leiyi_training", "teixun_loop",
@@ -2300,9 +2373,10 @@ class BotWorker(QThread):
                             start_step = max(1, int(tasks.get("new_daily_start_step") or 1))
                         except (TypeError, ValueError):
                             start_step = 1
-                        skip_tower = not bool(tasks.get("daily_include_hero_tower", False))
+                        # 一键日常的方案9只负责91重连与交接；勇者之塔保留独立入口。
+                        skip_tower = True
                         self.emit_and_log(
-                            f"[一键新日常] 启动：方案={start_variant}，起始步={start_step}，前台点击={use_foreground}，跳过勇者之塔={skip_tower}",
+                            f"[一键新日常] 启动：方案={start_variant}，起始步={start_step}，前台点击={use_foreground}，方案9固定跳过勇者之塔",
                             "SYSTEM",
                         )
                         daily_already_complete = (
@@ -2438,7 +2512,7 @@ class BotWorker(QThread):
                                     self.emit_and_log("❌ [岚岚] 当前时间不在允许窗口内", "ERROR")
                                     self.stop_current = True
                                     self._stop_event.set()
-                                    continue
+                                    raise _FinishCurrentTask()
                                 lanlan_primary = int(lanlan_target_pet_id) == 683
                                 party_ok = bool(
                                     self.dar_route_runner.ensure_target_cyan_pick_party_from_bag_warehouse_or_rebuild(
@@ -2462,7 +2536,15 @@ class BotWorker(QThread):
                                     )
                                     self.stop_current = True
                                     self._stop_event.set()
-                                    continue
+                                    raise _FinishCurrentTask()
+                                if not self._reconnect_after_lanlan_party_change(
+                                    use_foreground,
+                                    self._stop_event,
+                                    log_tag="岚岚前置",
+                                ):
+                                    self.stop_current = True
+                                    self._stop_event.set()
+                                    raise _FinishCurrentTask()
                                 self.emit_and_log(
                                     "[岚岚] 前置完成，开始执行脚本",
                                     "SYSTEM",
@@ -2524,7 +2606,7 @@ class BotWorker(QThread):
                         )
                         try:
                             if not self._prepare_yilu_swf_or_stop():
-                                continue
+                                raise _FinishCurrentTask()
                             self._clear_game_tmp_cache(log_tag="依卢前置")
                             refresh_ok = bool(
                                 self.dar_route_runner.run_refresh_login_until_map(
@@ -2553,7 +2635,7 @@ class BotWorker(QThread):
                                     )
                                     self.stop_current = True
                                     self._stop_event.set()
-                                    continue
+                                    raise _FinishCurrentTask()
                                 self.emit_and_log(
                                     "[依卢] 刷新完成，恢复精灵一/紫色并跟随紫色",
                                     "SYSTEM",
@@ -2576,7 +2658,7 @@ class BotWorker(QThread):
                                     self.stop_current = True
                                     self._stop_event.set()
                                 if self.stop_current:
-                                    continue
+                                    raise _FinishCurrentTask()
                                 script_ok = bool(
                                     self.daily_runner.run_yilu_mode(
                                         use_foreground=use_foreground,
@@ -2609,7 +2691,7 @@ class BotWorker(QThread):
                         )
                         try:
                             if not self._prepare_light_mantis_swf_or_stop():
-                                continue
+                                raise _FinishCurrentTask()
                             self._clear_game_tmp_cache(log_tag="光螳螂前置")
                             refresh_ok = bool(
                                 self.dar_route_runner.run_refresh_login_until_map(
@@ -2639,7 +2721,7 @@ class BotWorker(QThread):
                                     )
                                     self.stop_current = True
                                     self._stop_event.set()
-                                    continue
+                                    raise _FinishCurrentTask()
                                 self.emit_and_log(
                                     "[光螳螂] 组队、197恢复和紫色跟随已在目标青色前置完成",
                                     "SUCCESS",
@@ -2676,7 +2758,7 @@ class BotWorker(QThread):
                         )
                         try:
                             if not self._prepare_happy_valley_swf_or_stop():
-                                continue
+                                raise _FinishCurrentTask()
                             script_ok = bool(
                                 self.daily_runner.run_happy_valley_daily(
                                     use_foreground=use_foreground,
@@ -2714,7 +2796,7 @@ class BotWorker(QThread):
                         )
                         try:
                             if not self._prepare_one_click_release_swf_or_stop():
-                                continue
+                                raise _FinishCurrentTask()
                             refresh_ok = bool(
                                 self.dar_route_runner.run_refresh_login_until_map(
                                     use_foreground,
@@ -2888,60 +2970,8 @@ class BotWorker(QThread):
                                 initial_swf_full=False,
                             )
 
-                    # ---- 大乱斗 + 轮换链 ----
-                    if tasks.get("chaos_rotation_chain") and (not self.stop_current):
-                        use_foreground = bool(tasks.get("use_foreground", False))
-                        is_test_mode = bool(tasks.get("rotation_test_mode", False))
-                        rare_slot = str(tasks.get("rotation_rare_slot") or "shuangta").strip().lower()
-                        interval_minutes_nieo = float(tasks.get("rotation_interval_minutes_nieo", 60.0) or 60.0)
-                        interval_minutes_shuangta = float(tasks.get("rotation_interval_minutes_shuangta", 60.0) or 60.0)
-                        hard_limit_sec = float(tasks.get("petswf_hard_limit_sec", 8.5) or 8.5)
-                        if is_test_mode:
-                            self.dar_route_runner.ROTATION_RECONNECT_INTERVAL_MINUTES_NIEO = interval_minutes_nieo
-                            self.dar_route_runner.ROTATION_RECONNECT_INTERVAL_MINUTES_SHUANGTA = interval_minutes_shuangta
-                            self.dar_route_runner.PETSWF_TO_PETITEM_HARD_LIMIT_SEC = hard_limit_sec
-
-                        def _start_rotation():
-                            if self.stop_current:
-                                return
-                            self.dar_route_runner.run_rotation_mode(
-                                stop_event=self._stop_event,
-                                use_foreground=use_foreground,
-                                is_test_mode=is_test_mode,
-                                rotation_rare_slot=rare_slot,
-                                rotation_resource_enabled=bool(
-                                    tasks.get("rotation_resource_enabled")
-                                ),
-                                rotation_resource_slug=str(
-                                    tasks.get("rotation_resource_slug") or "rare:乌索"
-                                ),
-                                rotation_mantis_enabled=bool(
-                                    tasks.get("rotation_mantis_enabled")
-                                ),
-                                rotation_eit_enabled=bool(
-                                    tasks.get("rotation_eit_enabled", False)
-                                ),
-                                rotation_nieo_single_map_escape=bool(
-                                    tasks.get("rotation_nieo_single_map_escape", False)
-                                ),
-                                rotation_nieo_follow_cyan=bool(
-                                    tasks.get("rotation_nieo_follow_cyan", False)
-                                ),
-                                rotation_full_daily_maintenance=False,
-                                initial_swf_full=False,
-                            )
-
-                        self.emit_and_log(
-                            "[对战链] 启动：大乱斗x2 + 轮换/自定义链",
-                            "SYSTEM",
-                        )
-                        self.daily_runner.run_chaos_then_rotation(
-                            use_foreground=use_foreground,
-                            rotation_runner=_start_rotation,
-                        )
-
                     # ---- 澶т贡鏂梮2 ----
-                    elif tasks.get("chaos_battle_x2") and (not self.stop_current):
+                    if tasks.get("chaos_battle_x2") and (not self.stop_current):
                         self.emit_and_log(f"[大乱斗x2] 启动：前台点击={use_foreground}", "SYSTEM")
                         self.daily_runner.run_chaos_battle_x2(use_foreground=use_foreground)
 
@@ -2987,7 +3017,7 @@ class BotWorker(QThread):
                                 "SUCCESS",
                             )
                             self.new_daily_chain_completed = True
-                            continue
+                            raise _FinishCurrentTask()
                         full_daily_ok = False
                         if tracks_full_daily_progress:
                             self.daily_runner.begin_one_click_daily_progress("1", 1)
@@ -3939,6 +3969,8 @@ class BotWorker(QThread):
                         else:
                             self.emit_and_log("❌ 校准测试失败", "ERROR")
 
+            except _FinishCurrentTask:
+                pass
             except Exception as e:
                 self.emit_and_log(f"❌ 任务执行异常：{e}", "ERROR")
 

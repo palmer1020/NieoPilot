@@ -613,12 +613,13 @@ class BagFlowFailurePropagationTests(unittest.TestCase):
             runner,
             False,
             False,
+            72,
         )
 
         self.assertTrue(ok)
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0]["cup_type"], "火系")
-        self.assertEqual(calls[0]["yellow_target_count"], 10)
+        self.assertEqual(calls[0]["yellow_target_count"], 72)
         self.assertTrue(calls[0]["allow_568_battle"])
         self.assertEqual(calls[0]["target_pet_id"], 568)
         self.assertEqual(calls[0]["pre_setup_spec"]["pet_id"], 40)
@@ -2175,10 +2176,10 @@ class BagFlowFailurePropagationTests(unittest.TestCase):
         )
         self.assertEqual(calls[0], ("prepare", "诺姆", True))
         self.assertEqual(calls[1][1]["cup_type"], "诺姆")
-        self.assertEqual(calls[1][1]["yellow_target_count"], 10)
+        self.assertEqual(calls[1][1]["yellow_target_count"], 72)
         self.assertTrue(calls[1][1]["norm_mode"])
         self.assertEqual(calls[2][1]["cup_type"], "诺姆")
-        self.assertEqual(calls[2][1]["yellow_target"], 10)
+        self.assertEqual(calls[2][1]["yellow_target"], 72)
         self.assertTrue(calls[2][1]["norm_ran"])
         self.assertEqual(calls[2][1]["note"], "一键周常前置-大师杯")
 
@@ -2217,7 +2218,7 @@ class BagFlowFailurePropagationTests(unittest.TestCase):
         )
 
         self.assertEqual(mechanical, ("机械系", 36, True, False))
-        self.assertEqual(norm, ("诺姆", 10, True, True))
+        self.assertEqual(norm, ("诺姆", 999, True, True))
         self.assertEqual(weekly_zero, ("机械系", 0, True, False))
         self.assertEqual(direct_zero, ("机械系", 36, True, False))
 

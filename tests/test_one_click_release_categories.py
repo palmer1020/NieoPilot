@@ -50,7 +50,7 @@ class OneClickReleaseCategoryTests(unittest.TestCase):
         self.assertEqual(mode_name, "one-click-release")
         self.assertEqual(mapping["667"], "519")
         self.assertNotIn("64", mapping)
-        for pet_id in ("65", "604", "607", "650"):
+        for pet_id in ("65", "594", "604", "607", "650"):
             with self.subTest(pet_id=pet_id):
                 self.assertEqual(mapping[pet_id], "519")
 

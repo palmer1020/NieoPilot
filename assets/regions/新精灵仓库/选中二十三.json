@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.选中二十三",
+    "category": "新精灵仓库",
+    "name": "选中二十三",
+    "shape": "polygon",
+    "points": [
+        [
+            474,
+            413
+        ],
+        [
+            476,
+            413
+        ],
+        [
+            476,
+            415
+        ],
+        [
+            474,
+            415
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 12:00:00",
+        "desc": "selection probe row=4"
+    }
+}

@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.圣灵光",
+    "category": "新精灵仓库",
+    "name": "圣灵光",
+    "shape": "polygon",
+    "points": [
+        [
+            279,
+            349
+        ],
+        [
+            281,
+            349
+        ],
+        [
+            281,
+            351
+        ],
+        [
+            279,
+            351
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=12"
+    }
+}

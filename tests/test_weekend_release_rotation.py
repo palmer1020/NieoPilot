@@ -25,13 +25,58 @@ class WeekendReleaseRotationTests(unittest.TestCase):
 
             self.assertFalse(runner.has_one_click_release_weekly_record(saturday))
             self.assertTrue(
-                runner.append_one_click_release_weekly_record(note="rotation test")
+                runner.append_one_click_release_weekly_record(
+                    note="rotation test",
+                    automatic_weekend=True,
+                    released_total=2,
+                    released_by_category={"机械系": 1, "超能系": 1},
+                )
             )
             self.assertTrue(runner.has_one_click_release_weekly_record(saturday))
             self.assertTrue(runner.has_one_click_release_weekly_record(sunday))
             self.assertFalse(
                 runner.has_one_click_release_weekly_record(following_saturday)
             )
+            with open(
+                runner._one_click_release_weekly_record_csv_path(),
+                "r",
+                encoding="utf-8-sig",
+            ) as record_file:
+                record_text = record_file.read()
+            for category in ("机械系", "超能系", "普通系", "冰系", "暗影系", "水超能"):
+                self.assertIn(f"{category}=", record_text)
+
+    def test_monday_or_non_automatic_record_does_not_complete_weekend_release(self):
+        saturday = datetime(2026, 9, 5, 0, 0, tzinfo=BEIJING_TZ)
+        monday = saturday - timedelta(days=5)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            runner = DailyRunner.__new__(DailyRunner)
+            runner._emit = lambda *_args, **_kwargs: None
+            runner._records_dir = lambda: temp_dir
+            runner._beijing_now = lambda: monday
+
+            self.assertFalse(
+                runner.append_one_click_release_weekly_record(
+                    note="一键周常内放生",
+                    automatic_weekend=False,
+                )
+            )
+            self.assertFalse(runner.has_one_click_release_weekly_record(saturday))
+
+    def test_weekend_record_requires_per_category_counts(self):
+        saturday = datetime(2026, 9, 5, 0, 0, tzinfo=BEIJING_TZ)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            runner = DailyRunner.__new__(DailyRunner)
+            runner._emit = lambda *_args, **_kwargs: None
+            runner._records_dir = lambda: temp_dir
+            runner._beijing_now = lambda: saturday
+
+            self.assertFalse(
+                runner.append_one_click_release_weekly_record(
+                    automatic_weekend=True,
+                )
+            )
+            self.assertFalse(runner.has_one_click_release_weekly_record(saturday))
 
     def test_full_rotation_precheck_runs_release_after_yilu_lanlan(self):
         now = datetime(2026, 9, 5, 0, 0, tzinfo=BEIJING_TZ)
@@ -44,22 +89,31 @@ class WeekendReleaseRotationTests(unittest.TestCase):
         worker.daily_runner = SimpleNamespace(
             _beijing_now=lambda: now,
             has_yilu_daily_record_today=lambda _now: False,
-            has_lanlan_daily_record_today=lambda _now: False,
-            has_light_mantis_weekly_record=lambda _now: True,
-            has_one_click_daily_complete_today=lambda _now: True,
-            hatch_one_click_daily_due_state=lambda _now: {"due": False, "reason": "not due"},
+            has_lanlan_daily_record_today=lambda _now: self.fail(
+                "自动日常检查不应查询岚岚"
+            ),
+            has_light_mantis_weekly_record=lambda _now: self.fail(
+                "自动日常检查不应查询光螳螂"
+            ),
+            has_one_click_daily_complete_today=lambda _now: self.fail(
+                "自动日常检查不应查询一键日常"
+            ),
+            hatch_one_click_daily_due_state=lambda _now: self.fail(
+                "自动日常检查不应查询孵化状态"
+            ),
             has_one_click_release_weekly_record=lambda _now: False,
         )
         worker._lanlan_cyan_pet_for_current_time = lambda _now: 683
-        worker.run_hourly_yilu_lanlan_maintenance = (
-            lambda **_kwargs: events.append("依卢岚岚") or True
+        worker.run_hourly_yilu_lanlan_maintenance = lambda **kwargs: (
+            events.append(("依卢岚岚+周末放生", kwargs)) or True
         )
-        worker._run_weekend_release_for_rotation_precheck = (
-            lambda *_args, **_kwargs: events.append("周末放生") or True
+        worker._run_weekend_release_for_rotation_precheck = lambda *_args, **_kwargs: self.fail(
+            "正常路径应由同一维护事务收尾放生"
         )
 
         self.assertTrue(worker.run_rotation_startup_daily_precheck(False))
-        self.assertEqual(events, ["依卢岚岚", "周末放生"])
+        self.assertEqual(len(events), 1)
+        self.assertTrue(events[0][1]["run_weekend_release"])
 
     def test_weekend_release_reconnects_releases_then_records(self):
         now = datetime(2026, 9, 5, 1, 0, tzinfo=BEIJING_TZ)
@@ -73,6 +127,10 @@ class WeekendReleaseRotationTests(unittest.TestCase):
             has_one_click_release_weekly_record=lambda _now: False,
             run_one_click_release_mode=lambda **_kwargs: events.append("release") or True,
             append_one_click_release_weekly_record=lambda **_kwargs: events.append("record") or True,
+            get_last_one_click_release_summary=lambda: {
+                "released_total": 0,
+                "released_by_category": {},
+            },
         )
         worker._prepare_hourly_daily_swf = (
             lambda *_args, **_kwargs: events.append("swf") or True
@@ -86,6 +144,37 @@ class WeekendReleaseRotationTests(unittest.TestCase):
             worker._run_weekend_release_for_rotation_precheck(False)
         )
         self.assertEqual(events, ["swf", "cache", "refresh", "release", "record"])
+
+    def test_weekend_release_reuses_existing_maintenance_connection(self):
+        now = datetime(2026, 9, 5, 1, 0, tzinfo=BEIJING_TZ)
+        events = []
+        worker = BotWorker.__new__(BotWorker)
+        worker.stop_current = False
+        worker._stop_event = threading.Event()
+        worker.emit_and_log = lambda *_args, **_kwargs: None
+        worker.daily_runner = SimpleNamespace(
+            _beijing_now=lambda: now,
+            has_one_click_release_weekly_record=lambda _now: False,
+            run_one_click_release_mode=lambda **_kwargs: events.append("release") or True,
+            get_last_one_click_release_summary=lambda: {
+                "released_total": 0,
+                "released_by_category": {},
+            },
+            append_one_click_release_weekly_record=lambda **_kwargs: events.append("record") or True,
+        )
+        worker._prepare_hourly_daily_swf = lambda *_args, **_kwargs: events.append("swf") or True
+        worker._clear_game_tmp_cache = lambda **_kwargs: events.append("cache")
+        worker.dar_route_runner = SimpleNamespace(
+            run_refresh_login_until_map=lambda *_args, **_kwargs: events.append("refresh") or True
+        )
+
+        self.assertTrue(
+            worker._run_weekend_release_for_rotation_precheck(
+                False,
+                already_reconnected=True,
+            )
+        )
+        self.assertEqual(events, ["swf", "release", "record"])
 
     def test_normal_rotation_queues_weekend_release_even_when_dailies_done(self):
         now = datetime(2026, 9, 5, 1, 0, tzinfo=BEIJING_TZ)
@@ -117,7 +206,6 @@ class WeekendReleaseRotationTests(unittest.TestCase):
             {
                 "hour_key": "2026-09-05-01",
                 "run_yilu": False,
-                "run_lanlan": False,
                 "run_weekend_release": True,
                 "task_label": "周末放生",
             },

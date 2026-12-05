@@ -1,0 +1,19 @@
+{
+    "key": "新精灵仓库.关闭",
+    "category": "新精灵仓库",
+    "name": "关闭",
+    "shape": "polygon",
+    "points": [
+        [1079, 144],
+        [1081, 144],
+        [1081, 146],
+        [1079, 146]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:34:00",
+        "desc": "region_viewer"
+    }
+}

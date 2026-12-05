@@ -50,6 +50,9 @@ from core.kernel_log_match import (
 
 # 勇者之塔：独立按钮与一键日常后续的默认对战场数（原 10）。
 DEFAULT_HERO_TOWER_BATTLES = 2
+# 依卢捕捉：机塔出战后固定使用二技能次数。
+YILU_JITA_SKILL2_COUNT = 2
+WEEKEND_RELEASE_AUTO_PHASE = "auto_weekend_complete"
 
 
 def _is_release_selection_yellow(rgb: Tuple[int, int, int]) -> bool:
@@ -73,7 +76,7 @@ def _is_release_display_light_blue(rgb: Tuple[int, int, int]) -> bool:
         abs(b - reference[2]),
     ) <= 45
 
-# 一键日常链 / 独立按钮：单场 1v1 或大乱斗超过此时长则结束该阶段
+# 独立 1v1 / 大乱斗任务：单场超过此时长则结束该阶段
 DAILY_CHAOS_SINGLE_BATTLE_TIMEOUT_S = 30 * 60
 DAILY_1V1_SINGLE_BATTLE_TIMEOUT_S = 30 * 60
 
@@ -187,6 +190,9 @@ NEW_DAILY_VARIANT_MAX_STEPS: Dict[str, int] = {"1": NEW_DAILY_SEQ1_MAX_STEP}
 NEW_DAILY_SEQ2_MAX_STEP = 6
 NEW_DAILY_SEQ2_RETURN_BASE_KEY = "刷新.基地"
 NEW_DAILY_SEQ2_BASE_RIGHT_KEY = "日常.基地右侧"
+NEW_DAILY_BASE_BLACK_PROBE_KEY = "日常.基地黑色探针"
+NEW_DAILY_BASE_CONFIRM_TIMEOUT_SEC = 20.0
+NEW_DAILY_BASE_CONFIRM_CLICK_GAP_SEC = 0.12
 NEW_DAILY_SEQ2_SCRIPT_NAME = "20布布"
 NEW_DAILY_SEQ2_SPOT_21_KEY = "日常.21布布"
 NEW_DAILY_SEQ2_SWITCH_21_KEY = "日常.21切换"
@@ -217,7 +223,7 @@ NEW_DAILY_SEQ3_RAPID_CLICK_GAP_SEC = 0.05
 NEW_DAILY_SEQ3_REWARD_BAG_WAIT_TIMEOUT_SEC = 30.0
 NEW_DAILY_VARIANT_MAX_STEPS["3"] = NEW_DAILY_SEQ3_MAX_STEP
 # 新日常方案「4」
-NEW_DAILY_SEQ4_MAX_STEP = 5
+NEW_DAILY_SEQ4_MAX_STEP = 3
 NEW_DAILY_SEQ4_WAREHOUSE_SINGLE_ATTR_KEY = "精灵仓库.单属性"
 NEW_DAILY_SEQ4_WAREHOUSE_CATEGORY = "普通系"
 NEW_DAILY_SEQ4_WAREHOUSE_REVERSE_POSITIONS = (3, 5, 12)
@@ -241,10 +247,10 @@ NEW_DAILY_SEQ6_MAX_STEP = 7
 NEW_DAILY_SEQ6_SCRIPT_60_1_NAME = "60阿尔法一"
 NEW_DAILY_SEQ6_SCRIPT_60_2_NAME = "60阿尔法二"
 NEW_DAILY_SEQ6_DOWN_KEY = "日常.60向下"
-NEW_DAILY_SEQ6_DOWN_RAPID_SEC = 2.0
+NEW_DAILY_SEQ6_DOWN_RAPID_SEC = 4.0
 NEW_DAILY_SEQ6_MAP_AFTER_60_2 = 105
 NEW_DAILY_SEQ6_SPOT_61_MUSHROOM_KEY = "日常.61蘑菇结晶"
-NEW_DAILY_SEQ6_MUSHROOM_TIMES = 2
+NEW_DAILY_SEQ6_MUSHROOM_TIMES = 3
 NEW_DAILY_SEQ6_SWITCH_61_KEY = "日常.61切换"
 NEW_DAILY_SEQ6_MAP_AFTER_61_SWITCH = 106
 NEW_DAILY_SEQ6_SPOT_62_NAGA_KEY = "日常.62纳格晶体"
@@ -306,7 +312,7 @@ NEW_DAILY_SEQ8_COLLECT_ITEM_SPECS = (
 NEW_DAILY_SEQ8_COLLECT_MAX_ROUNDS = 15
 NEW_DAILY_VARIANT_MAX_STEPS["8"] = NEW_DAILY_SEQ8_MAX_STEP
 # 新日常方案「9」
-NEW_DAILY_SEQ9_MAX_STEP = 3
+NEW_DAILY_SEQ9_MAX_STEP = 2
 NEW_DAILY_SEQ9_SCRIPT_91_NAME = "91勇者"
 NEW_DAILY_SEQ9_SPOT_90_KEY = "日常.90太空站"
 LANLAN_TO_108_KEY = "地图.102to108"
@@ -364,11 +370,6 @@ YILU_GRAY_RGB = (102, 102, 102)
 YILU_ORANGE_RGB = (254, 103, 0)
 YILU_ORANGE_WAIT_TIMEOUT_SEC = 45.0
 NEW_DAILY_SEQ9_MAP_AFTER_90 = 102
-NEW_DAILY_SEQ9_MAP_AFTER_LEAVE = 108
-NEW_DAILY_SEQ9_MAP_AFTER_92 = 102
-NEW_DAILY_SEQ9_SWITCH_92_KEY = "日常.92切换"
-NEW_DAILY_SEQ9_MAP108_WAIT_SEC = 5.0
-NEW_DAILY_SEQ9_HERO_TOWER_LEAVE_KEY = "勇者之塔.离开"
 NEW_DAILY_CHAIN_VARIANTS = tuple(str(i) for i in range(1, 10))
 NEW_DAILY_VARIANT_MAX_STEPS["9"] = NEW_DAILY_SEQ9_MAX_STEP
 NEW_DAILY_BAG_PET_ONE_PROBE_KEY = BAG_UI_READY_PROBE_KEY  # 精灵一探针（清空精灵一）
@@ -422,6 +423,14 @@ ONE_CLICK_RELEASE_CATEGORIES = (
     ("单属性", "暗影系"),
     ("双属性", "水超能"),
 )
+NEW_WAREHOUSE_PREFIX = "新精灵仓库"
+NEW_WAREHOUSE_SELECTION_NAMES = (
+    "一", "二", "三", "四", "五", "六", "七",
+    "八", "九", "十", "十一", "十二", "十三", "十四",
+    "十五", "十六", "十七", "十八", "十九", "二十", "二十一",
+    "二十二", "二十三", "二十四", "二十五", "二十六", "二十七", "二十八",
+)
+LEGACY_WAREHOUSE_SELECTION_NAMES = NEW_WAREHOUSE_SELECTION_NAMES[:9]
 HONOR_EXCHANGE_TO_GACHA_KEY = "荣誉兑换.to扭蛋"
 HONOR_EXCHANGE_GACHA_TIMES = 99999
 MASTER_CUP_ENTRY_KEY = "大师杯.1"
@@ -438,7 +447,7 @@ MASTER_CUP_SUPPORTED_TYPES = {
     "机械系",
     "战斗系",
 }
-MASTER_CUP_568_TYPES = frozenset(MASTER_CUP_SUPPORTED_TYPES - {"飞行系"})
+MASTER_CUP_568_TYPES = frozenset(MASTER_CUP_SUPPORTED_TYPES)
 MASTER_CUP_568_PRE_SETUP_SPEC = {
     "warehouse_mode_key": "精灵仓库.单属性",
     "warehouse_category": "普通系",
@@ -448,13 +457,11 @@ MASTER_CUP_568_PRE_SETUP_SPEC = {
 MASTER_CUP_PRE_SETUP_SPECS = {
     cup: dict(MASTER_CUP_568_PRE_SETUP_SPEC) for cup in MASTER_CUP_568_TYPES
 }
-MASTER_CUP_PRE_SETUP_SPECS.update({
-    "飞行系": {
-        "warehouse_mode_key": "精灵仓库.单属性",
-        "warehouse_category": "飞行系",
-        "pet_id": 268,
-    },
-})
+MASTER_CUP_PRE_SETUP_SPECS["自定义"] = dict(MASTER_CUP_568_PRE_SETUP_SPEC)
+MASTER_CUP_CUSTOM_TYPES = (
+    "水系", "火系", "草系", "电系", "战斗系",
+    "飞行系", "机械系", "地面系", "冰系",
+)
 MASTER_CUP_NORM_FIRE_PRE_SETUP_SPEC = {
     "warehouse_mode_key": "精灵仓库.单属性",
     "warehouse_category": "火系",
@@ -532,8 +539,8 @@ class DailyRunner:
         """
         执行 config.DAILY_SEQUENCE（或外部传入 sequence）中的脚本（不带 .json 也行）
         background_mode=True => 全部按后台执行（除非脚本里显式写 bg=false 且你不覆盖）
-        include_hero_tower_after_daily：勾选时执行 DAILY_SEQUENCE 含脚本「6」，并在日常后打勇者之塔两场再接大乱斗×2；
-            不勾选（默认）只跑 1–5（从队列中去掉「6」），跳过勇者之塔，直接进入大乱斗×2。
+        include_hero_tower_after_daily：勾选时执行 DAILY_SEQUENCE 含脚本「6」，并在日常后打勇者之塔两场；
+            不勾选（默认）只跑 1–5（从队列中去掉「6」），跳过勇者之塔。
         """
         if sequence is None:
             sequence = list(DAILY_SEQUENCE or [])
@@ -561,11 +568,10 @@ class DailyRunner:
             ok = self.run_single_script(name, bg_mode=background_mode)
             ok_all = ok_all and ok
 
-        # ✅ 日常脚本完成后：可选勇者之塔两回合，再接大乱斗x2
+        # ✅ 日常脚本完成后：可选勇者之塔两回合；完成后由外层交接轮换。
         if not self._should_abort() and ok_all:
             try:
                 use_foreground = (not background_mode)
-                regions = getattr(self.bot, "regions", None)
                 ok_tower = True
 
                 if include_hero_tower_after_daily:
@@ -578,37 +584,11 @@ class DailyRunner:
                     )
                     ok_all = ok_all and ok_tower
 
-                    # ✅ 勇者之塔完成后，先点击"勇者之塔.离开"，等待7秒，再执行后续
-                    if not self._should_abort() and ok_tower and regions:
-                        try:
-                            self._emit("🖱 点击：勇者之塔.离开", "INFO")
-                            if self._click_region_safe(regions, "勇者之塔.离开", use_foreground):
-                                self._emit("⏳ 等待7秒...", "INFO")
-                                time.sleep(7.0)
-                            else:
-                                self._emit("⚠️ 点击勇者之塔.离开失败，但继续执行", "WARN")
-                        except Exception as e:
-                            self._emit(f"⚠️ 点击勇者之塔.离开异常: {e}，但继续执行", "WARN")
-
-                    tail_ready = bool(ok_tower and ok_all and not self._should_abort())
-                    tail_intro = "⏱ 勇者之塔完成：3s 后开始【大乱斗x2】…"
-                else:
-                    tail_ready = bool(ok_all and not self._should_abort())
-                    tail_intro = "⏱ 日常完成：跳过勇者之塔，3s 后开始【大乱斗x2】…"
-
-                if tail_ready:
-                    try:
-                        self._emit(tail_intro, "SYSTEM")
-                        time.sleep(3.0)
-                        if not self._should_abort():
-                            ok_chaos = self.run_chaos_battle_x2(
-                                use_foreground=use_foreground,
-                                from_daily_chain=True,
-                            )
-                            ok_all = ok_all and ok_chaos
-                    except Exception as e:
-                        self._emit(f"💥 大乱斗x2异常: {e}", "ERROR")
-                        ok_all = False
+                if not self._should_abort() and ok_all:
+                    if include_hero_tower_after_daily:
+                        self._emit("✅ 勇者之塔完成：日常战斗尾段已取消，交接轮换", "SUCCESS")
+                    else:
+                        self._emit("✅ 日常完成：日常战斗尾段已取消，交接轮换", "SUCCESS")
             except Exception as e:
                 self._emit(f"💥 日常后续流程异常: {e}", "ERROR")
                 ok_all = False
@@ -5289,6 +5269,9 @@ class DailyRunner:
             "SYSTEM",
         )
 
+        clear_tmp = getattr(self.bot, "_clear_game_tmp_cache", None)
+        if callable(clear_tmp):
+            clear_tmp(log_tag=f"{tag}·刷新前")
         if not drr.run_refresh_login_until_map(use_foreground, stop_event):
             self._emit(f"❌ [{tag}] 重连/屏蔽阶段失败", "ERROR")
             return False
@@ -5497,16 +5480,21 @@ class DailyRunner:
         self,
         use_foreground: bool,
         pre_setup: bool,
+        yellow_target_count: int,
     ) -> bool:
         setup_text = "勾选前置，使用火系倒数20；" if pre_setup else "未勾前置，不换宠；"
+        try:
+            yellow_target = max(1, int(yellow_target_count))
+        except (TypeError, ValueError):
+            yellow_target = 36
         self._emit(
-            f"🏆 诺姆大师杯启动：{setup_text}只打568并固定击败10次；完成后恢复67并进入轮换",
+            f"🏆 诺姆大师杯启动：{setup_text}只打568，目标黄胜 {yellow_target} 次；完成后恢复67并进入轮换",
             "SYSTEM",
         )
         return self.run_master_cup_mode(
             cup_type="火系",
             use_foreground=use_foreground,
-            yellow_target_count=10,
+            yellow_target_count=yellow_target,
             pre_setup=pre_setup,
             norm_mode=False,
             target_pet_id=568,
@@ -5619,6 +5607,7 @@ class DailyRunner:
         restore_light_after_finish: bool = False,
         pre_setup_spec: Optional[Dict[str, Any]] = None,
         allow_568_battle: bool = False,
+        custom_targets: Optional[Dict[str, int]] = None,
     ) -> bool:
         if not window_manager.find_window():
             self._emit("❌ 未检测到游戏窗口：无法执行大师杯", "ERROR")
@@ -5630,9 +5619,22 @@ class DailyRunner:
             return False
 
         cup = str(cup_type or "水系").strip() or "水系"
+        is_custom = cup == "自定义"
+        if is_custom:
+            custom_targets = {
+                name: max(0, int((custom_targets or {}).get(name, 0)))
+                for name in MASTER_CUP_CUSTOM_TYPES
+            }
+            if not any(custom_targets.values()):
+                self._emit("⏭️ 大师杯自定义未设置任何黄胜次数，跳过执行", "INFO")
+                return True
         if cup == "诺姆" or norm_mode:
-            return self._run_master_cup_norm_mode(use_foreground, pre_setup)
-        uses_568_profile = cup in MASTER_CUP_568_TYPES
+            return self._run_master_cup_norm_mode(
+                use_foreground,
+                pre_setup,
+                yellow_target_count,
+            )
+        uses_568_profile = cup in MASTER_CUP_568_TYPES or is_custom
         expected_568_party_ids = set(
             MASTER_CUP_568_OWN_PARTY_IDS
             if pre_setup
@@ -5649,12 +5651,17 @@ class DailyRunner:
         )
 
         type_key = f"大师杯.{cup}"
-        for key in (MASTER_CUP_ENTRY_KEY, type_key, MASTER_CUP_START_KEY):
+        required_entry_keys = [MASTER_CUP_ENTRY_KEY, MASTER_CUP_START_KEY]
+        if is_custom:
+            required_entry_keys.extend(f"大师杯.{name}" for name in MASTER_CUP_CUSTOM_TYPES)
+        else:
+            required_entry_keys.insert(1, type_key)
+        for key in required_entry_keys:
             if not regions.get(key):
                 self._emit(f"❌ 大师杯缺少区域：{key}", "ERROR")
                 return False
 
-        if cup not in MASTER_CUP_SUPPORTED_TYPES:
+        if not is_custom and cup not in MASTER_CUP_SUPPORTED_TYPES:
             self._emit(f"⚠️ 大师杯「{cup}」暂未纳入执行列表", "WARN")
             return False
 
@@ -5719,15 +5726,36 @@ class DailyRunner:
 
             attempts = 0
             yellow_wins = 0
+            custom_wins = {name: 0 for name in MASTER_CUP_CUSTOM_TYPES}
             white_losses = 0
             self._emit(
-                f"🏆 大师杯{cup}循环启动：入战前循环点击 1→{cup}→开始，"
-                f"战斗技能顺序（{skill_desc}），目标黄胜 {yellow_target} 次；白色失利不计数",
+                f"🏆 大师杯{cup}循环启动：入战前循环点击 1→系别→开始，"
+                f"战斗技能顺序（{skill_desc}），"
+                + (
+                    "自定义目标=" + "、".join(
+                        f"{name}{custom_targets[name]}场" for name in MASTER_CUP_CUSTOM_TYPES
+                        if custom_targets[name] > 0
+                    )
+                    if is_custom else f"目标黄胜 {yellow_target} 次"
+                )
+                + "；白色失利不计数",
                 "SYSTEM",
             )
-            while not self._should_abort() and yellow_wins < yellow_target:
+            while not self._should_abort() and (
+                any(custom_wins[name] < custom_targets[name] for name in MASTER_CUP_CUSTOM_TYPES)
+                if is_custom else yellow_wins < yellow_target
+            ):
                 attempts += 1
-                tag = f"大师杯{cup}·第{attempts}场·黄胜{yellow_wins}/{yellow_target}"
+                current_cup = cup
+                if is_custom:
+                    current_cup = next(
+                        name for name in MASTER_CUP_CUSTOM_TYPES
+                        if custom_wins[name] < custom_targets[name]
+                    )
+                current_type_key = f"大师杯.{current_cup}"
+                current_target = custom_targets[current_cup] if is_custom else yellow_target
+                current_wins = custom_wins[current_cup] if is_custom else yellow_wins
+                tag = f"大师杯{current_cup}·第{attempts}场·黄胜{current_wins}/{current_target}"
 
                 start_cursor = kernel_cursor()
                 click_stop = threading.Event()
@@ -5801,7 +5829,7 @@ class DailyRunner:
                                     "INFO",
                                 )
                     action = self._master_cup_skill_action(
-                        cup,
+                        current_cup,
                         round_idx,
                         skill_sequence=skill_sequence,
                         escape_after_skill_sequence=escape_after_skill_sequence,
@@ -5825,11 +5853,11 @@ class DailyRunner:
 
                 def _entry_click_loop() -> None:
                     loop_idx = 0
-                    keys = (MASTER_CUP_ENTRY_KEY, type_key, MASTER_CUP_START_KEY)
+                    keys = (MASTER_CUP_ENTRY_KEY, current_type_key, MASTER_CUP_START_KEY)
                     while not click_stop.is_set() and not self._should_abort():
                         loop_idx += 1
                         self._emit(
-                            f"🏆 [{tag}] 入战点击循环 {loop_idx}: 1 → {cup} → 开始",
+                            f"🏆 [{tag}] 入战点击循环 {loop_idx}: 1 → {current_cup} → 开始",
                             "INFO" if loop_idx == 1 else "DEBUG",
                         )
                         for key in keys:
@@ -5904,12 +5932,24 @@ class DailyRunner:
                     return False
 
                 if probe_result == "yellow":
-                    yellow_wins += 1
-                    result_text = f"黄胜 +1（黄胜 {yellow_wins}/{yellow_target}，白败 {white_losses}）"
+                    if is_custom:
+                        custom_wins[current_cup] += 1
+                        yellow_wins += 1
+                        result_text = (
+                            f"{current_cup}黄胜 +1（本系 {custom_wins[current_cup]}/{custom_targets[current_cup]}，"
+                            f"总黄胜 {yellow_wins}，白败 {white_losses}）"
+                        )
+                    else:
+                        yellow_wins += 1
+                        result_text = f"黄胜 +1（黄胜 {yellow_wins}/{yellow_target}，白败 {white_losses}）"
                     result_level = "SUCCESS"
                 else:
                     white_losses += 1
-                    result_text = f"白色失利不计数（黄胜 {yellow_wins}/{yellow_target}，白败 {white_losses}）"
+                    result_text = (
+                        f"白色失利不计数（总黄胜 {yellow_wins}，白败 {white_losses}）"
+                        if is_custom else
+                        f"白色失利不计数（黄胜 {yellow_wins}/{yellow_target}，白败 {white_losses}）"
+                    )
                     result_level = "INFO"
                 self._emit(
                     f"✅ [{tag}] 结算探针={probe_result}，{result_text}，点击胜利确认后继续循环",
@@ -5926,9 +5966,12 @@ class DailyRunner:
                 ):
                     return False
 
-                if yellow_wins >= yellow_target:
+                custom_done = is_custom and not any(
+                    custom_wins[name] < custom_targets[name] for name in MASTER_CUP_CUSTOM_TYPES
+                )
+                if custom_done or (not is_custom and yellow_wins >= yellow_target):
                     self._emit(
-                        f"✅ [{tag}] 大师杯完成：黄胜 {yellow_wins}/{yellow_target}，白败 {white_losses}，总对战 {attempts}",
+                        f"✅ [{tag}] 大师杯完成：总黄胜 {yellow_wins}，白败 {white_losses}，总对战 {attempts}",
                         "SUCCESS",
                     )
                     if restore_light_after_finish:
@@ -5936,7 +5979,7 @@ class DailyRunner:
                             regions,
                             use_foreground,
                             log_tag=f"{tag}·青色换回67",
-                            put_back_pet_one=(cup == "地面系"),
+                            put_back_pet_one=(current_cup == "地面系"),
                         ):
                             return False
                     return True
@@ -5945,10 +5988,13 @@ class DailyRunner:
                 time.sleep(0.6)
 
             self._emit(
-                f"⛔ 大师杯{cup}循环已停止（黄胜 {yellow_wins}/{yellow_target}，白败 {white_losses}，总对战 {attempts}）",
+                f"⛔ 大师杯{cup}循环已停止（黄胜 {yellow_wins}，白败 {white_losses}，总对战 {attempts}）",
                 "SYSTEM",
             )
-            return yellow_wins >= yellow_target
+            return (
+                not any(custom_wins[name] < custom_targets[name] for name in MASTER_CUP_CUSTOM_TYPES)
+                if is_custom else yellow_wins >= yellow_target
+            )
         except Exception as e:
             self._emit(f"❌ 大师杯{cup}异常: {e}", "ERROR")
             return False
@@ -6915,7 +6961,12 @@ class DailyRunner:
         except Exception:
             return None
 
-    def _yilu_has_daily_record_today(self, now: Optional[datetime] = None) -> bool:
+    def _yilu_has_record_today(
+        self,
+        now: Optional[datetime] = None,
+        *,
+        accepted_phases: Optional[set[str]] = None,
+    ) -> bool:
         path = self._yilu_daily_record_csv_path()
         if not os.path.isfile(path):
             return False
@@ -6924,11 +6975,32 @@ class DailyRunner:
             with open(path, "r", encoding="utf-8-sig", newline="") as f:
                 for row in csv.DictReader(f):
                     dt = self._parse_record_datetime(row.get("time", ""))
-                    if dt is not None and self._yilu_daily_key(dt) == today_key:
+                    if dt is None or self._yilu_daily_key(dt) != today_key:
+                        continue
+                    phase = str(row.get("phase", "")).strip().lower()
+                    if accepted_phases is None or phase in accepted_phases:
                         return True
         except Exception as e:
             self._emit(f"⚠️ [依卢记录] 读取失败，按未执行处理: {e}", "WARN")
         return False
+
+    def _yilu_has_capture_record_today(self, now: Optional[datetime] = None) -> bool:
+        """Return whether this business day has a confirmed Yilu capture."""
+        # 旧版本只会在放生完成后落盘，released 也代表捕捉已经成功。
+        return self._yilu_has_record_today(
+            now,
+            accepted_phases={"", "captured", "released"},
+        )
+
+    def _yilu_has_release_record_today(self, now: Optional[datetime] = None) -> bool:
+        return self._yilu_has_record_today(
+            now,
+            accepted_phases={"released"},
+        )
+
+    def _yilu_has_daily_record_today(self, now: Optional[datetime] = None) -> bool:
+        """Compatibility alias: the daily retry gate is the capture record."""
+        return self._yilu_has_capture_record_today(now)
 
     def _append_yilu_daily_record(self, *, phase: str, note: str = "") -> bool:
         now = self._beijing_now()
@@ -7006,7 +7078,13 @@ class DailyRunner:
             return False
 
     def has_yilu_daily_record_today(self, now: Optional[datetime] = None) -> bool:
-        return self._yilu_has_daily_record_today(now)
+        return self._yilu_has_capture_record_today(now)
+
+    def has_yilu_capture_record_today(self, now: Optional[datetime] = None) -> bool:
+        return self._yilu_has_capture_record_today(now)
+
+    def has_yilu_release_record_today(self, now: Optional[datetime] = None) -> bool:
+        return self._yilu_has_release_record_today(now)
 
     def has_lanlan_daily_record_today(self, now: Optional[datetime] = None) -> bool:
         return self._lanlan_has_daily_record_today(now)
@@ -7073,6 +7151,8 @@ class DailyRunner:
                     completed_at = self._parse_record_datetime(row.get("time", ""))
                     if (
                         completed_at is not None
+                        and int(completed_at.weekday()) in (5, 6)
+                        and str(row.get("phase", "")) == WEEKEND_RELEASE_AUTO_PHASE
                         and self._nono_soul_fusion_week_key(completed_at)
                         == current_week
                     ):
@@ -7081,8 +7161,64 @@ class DailyRunner:
             self._emit(f"⚠️ [周末放生记录] 读取失败，按未执行处理: {e}", "WARN")
         return False
 
-    def append_one_click_release_weekly_record(self, *, note: str = "") -> bool:
+    def get_last_one_click_release_summary(self) -> Optional[Dict[str, Any]]:
+        """Return the verified per-category result of the most recent release."""
+        summary = getattr(self, "_last_one_click_release_summary", None)
+        if not isinstance(summary, dict):
+            return None
+        raw_counts = summary.get("released_by_category")
+        if not isinstance(raw_counts, dict):
+            return None
+        counts = {
+            category: max(0, int(raw_counts.get(category, 0) or 0))
+            for _mode, category in ONE_CLICK_RELEASE_CATEGORIES
+        }
+        return {
+            "released_total": max(0, int(summary.get("released_total", 0) or 0)),
+            "released_by_category": counts,
+        }
+
+    def append_one_click_release_weekly_record(
+        self,
+        *,
+        note: str = "",
+        automatic_weekend: bool = False,
+        released_total: Optional[int] = None,
+        released_by_category: Optional[Dict[str, Any]] = None,
+    ) -> bool:
         now = self._beijing_now()
+        if not automatic_weekend or int(now.weekday()) not in (5, 6):
+            self._emit(
+                "⚠️ [周末放生记录] 仅周六00:00起至周日的自动周末放生可写入完成记录",
+                "WARN",
+            )
+            return False
+        if not isinstance(released_by_category, dict):
+            self._emit("⚠️ [周末放生记录] 缺少各系放生统计，拒绝写入完成记录", "WARN")
+            return False
+        category_counts = {
+            category: max(0, int(released_by_category.get(category, 0) or 0))
+            for _mode, category in ONE_CLICK_RELEASE_CATEGORIES
+        }
+        counted_total = sum(category_counts.values())
+        if released_total is not None and int(released_total) != counted_total:
+            self._emit(
+                f"⚠️ [周末放生记录] 总数={released_total} 与各系合计={counted_total}不一致，拒绝写入",
+                "WARN",
+            )
+            return False
+        category_summary = "，".join(
+            f"{category}={category_counts[category]}"
+            for _mode, category in ONE_CLICK_RELEASE_CATEGORIES
+        )
+        record_note = "；".join(
+            part
+            for part in (
+                str(note or "").strip(),
+                f"放生统计：{category_summary}；总计={counted_total}",
+            )
+            if part
+        )
         if self.has_one_click_release_weekly_record(now):
             return True
         path = self._one_click_release_weekly_record_csv_path()
@@ -7101,12 +7237,12 @@ class DailyRunner:
                     {
                         "time": now.isoformat(timespec="milliseconds"),
                         "business_week": f"{week_year}-W{week_no:02d}",
-                        "phase": "complete",
-                        "note": str(note or ""),
+                        "phase": WEEKEND_RELEASE_AUTO_PHASE,
+                        "note": record_note,
                     }
                 )
             self._emit(
-                f"📋 [周末放生记录] 已写入本周完成: {now.isoformat(timespec='milliseconds')}",
+                f"📋 [周末放生记录] 已写入本周完成：{now.isoformat(timespec='milliseconds')}；{category_summary}；总计={counted_total}",
                 "INFO",
             )
             return True
@@ -8615,7 +8751,7 @@ class DailyRunner:
     def _new_daily_base_gate_and_confirm(
         self, regions, use_foreground: bool, *, log_tag: str = "新日常"
     ) -> bool:
-        """点击回到基地 → map500001+newNpc 门控（含普通确认，跳过分子仪）。"""
+        """点击回到基地 → map500001+newNpc 门控 → 普通确认至基地探针纯黑。"""
         drr = getattr(self.bot, "dar_route_runner", None)
         if drr is None:
             self._emit(f"❌ [{log_tag}] 缺少 dar_route_runner，无法基地门控", "ERROR")
@@ -8642,16 +8778,82 @@ class DailyRunner:
             self._emit(f"❌ [{log_tag}] dar_route_runner 无基地门控方法", "ERROR")
             return False
 
-        self._emit(f"⏳ [{log_tag}] 基地门控（map500001 + newNpc + 普通确认）", "INFO")
+        self._emit(
+            f"⏳ [{log_tag}] 基地门控（map500001 + newNpc）→ "
+            f"普通确认直到 {NEW_DAILY_BASE_BLACK_PROBE_KEY}=000",
+            "INFO",
+        )
         if not gate_fn(
             use_foreground,
             stop_event,
             log_tag,
             skip_molecule_converter=True,
+            skip_1and1_confirm=True,
         ):
             self._emit(f"❌ [{log_tag}] 基地门控失败", "ERROR")
             return False
+        if not self._new_daily_confirm_until_base_black(
+            regions,
+            use_foreground,
+            stop_event,
+            log_tag=f"{log_tag}·普通确认",
+        ):
+            return False
         return True
+
+    def _new_daily_confirm_until_base_black(
+        self,
+        regions,
+        use_foreground: bool,
+        stop_event: threading.Event,
+        *,
+        log_tag: str,
+    ) -> bool:
+        """点击普通确认，直到基地黑色探针精确为 RGB 000。"""
+        probe_key = NEW_DAILY_BASE_BLACK_PROBE_KEY
+        confirm_key = "对话框.普通确认"
+        if not regions.get(probe_key):
+            self._emit(f"❌ [{log_tag}] 缺少区域：{probe_key}", "ERROR")
+            return False
+        if not regions.get(confirm_key):
+            self._emit(f"❌ [{log_tag}] 缺少区域：{confirm_key}", "ERROR")
+            return False
+
+        deadline = time.monotonic() + NEW_DAILY_BASE_CONFIRM_TIMEOUT_SEC
+        click_count = 0
+        last_log = 0.0
+        while time.monotonic() < deadline:
+            if stop_event.is_set() or self._should_abort():
+                return False
+            rgb = mean_rgb_for_region_key(regions, probe_key)
+            if self._honor_rgb_is_pure_black(rgb):
+                self._emit(
+                    f"✅ [{log_tag}] {probe_key} 已变纯黑 000：RGB={rgb}，"
+                    f"普通确认点击={click_count}",
+                    "SUCCESS",
+                )
+                return True
+
+            if not self._click_region_safe(regions, confirm_key, use_foreground):
+                return False
+            click_count += 1
+            now = time.monotonic()
+            if click_count == 1 or now - last_log >= 1.0:
+                self._emit(
+                    f"🖱️ [{log_tag}] 点击 {confirm_key}（第{click_count}次），"
+                    f"等待 {probe_key}=000；当前 RGB={rgb}",
+                    "INFO" if click_count == 1 else "DEBUG",
+                )
+                last_log = now
+            time.sleep(NEW_DAILY_BASE_CONFIRM_CLICK_GAP_SEC)
+
+        rgb = mean_rgb_for_region_key(regions, probe_key)
+        self._emit(
+            f"❌ [{log_tag}] {probe_key} 等待纯黑 000 超时，"
+            f"普通确认点击={click_count}，当前 RGB={rgb}",
+            "ERROR",
+        )
+        return False
 
     def _new_daily_gap_before_step(self, start_step: int, step_num: int) -> bool:
         """从中间步开始时，仅在已执行过的大步骤与下一步之间插入间隔。"""
@@ -9224,71 +9426,12 @@ class DailyRunner:
         use_foreground: bool,
         *,
         log_tag: str,
-        reconnect_before_setup: bool = True,
-        inherit_jita_follow: bool = False,
     ) -> bool:
-        """方案4第一步：顺接继承机塔跟随；切入则固定槽位建立跟随。"""
-        drr = getattr(self.bot, "dar_route_runner", None)
-        if drr is None:
-            self._emit(f"❌ [{log_tag}] 缺少 dar_route_runner", "ERROR")
-            return False
-        stop_event = self._new_daily_stop_event()
-
-        if reconnect_before_setup:
-            self._emit(
-                f"🔄 [{log_tag}] 方案4作为起点：刷新登录并屏蔽；"
-                "清包后先取机塔到精灵一，再取普通系3/5/12",
-                "SYSTEM",
-            )
-            if not drr.run_refresh_login_until_map(
-                use_foreground,
-                stop_event,
-                include_base_and_map_gate=False,
-            ):
-                self._emit(f"❌ [{log_tag}] 刷新登录/屏蔽失败", "ERROR")
-                return False
-        else:
-            self._emit(
-                f"➡️ [{log_tag}] 从前序方案顺接到方案4：跳过刷新重连，"
-                "继承方案3的机塔跟随；清包后只取普通系3/5/12",
-                "SYSTEM",
-            )
-        if not self._new_daily_clear_backpack(
-            use_foreground,
-            log_tag=f"{log_tag}·清空背包",
-            close_after=False,
-        ):
-            return False
-        if not self._new_daily_warehouse_take_reverse_positions(
-            use_foreground,
-            category=NEW_DAILY_SEQ4_WAREHOUSE_CATEGORY,
-            reverse_positions=NEW_DAILY_SEQ4_WAREHOUSE_REVERSE_POSITIONS,
-            right_clicks=NEW_DAILY_SEQ4_WAREHOUSE_RIGHT_CLICKS,
-            log_tag=f"{log_tag}·取宠",
-            reverse_order=False,
-            include_jita=not inherit_jita_follow,
-            jita_first=not inherit_jita_follow,
-            from_open_bag=True,
-        ):
-            return False
-        if inherit_jita_follow:
-            self._emit(
-                f"✅ [{log_tag}] 沿用方案3的机塔跟随；三只普通系已入包，关闭背包",
-                "SUCCESS",
-            )
-            drr._close_pet_bag_with_verify(
-                use_foreground,
-                stop_event,
-                "精灵背包.打开精灵背包",
-                "精灵背包.打开精灵背包按钮",
-                log_tag=f"{log_tag}·顺接收尾",
-            )
-        elif not self._new_daily_follow_then_return_pet_one(
-            use_foreground,
-            log_tag=f"{log_tag}·精灵一机塔",
-            bag_already_open=True,
-        ):
-            return False
+        """方案4第一步：不调整背包，直接回基地后继续日常。"""
+        self._emit(
+            f"➡️ [{log_tag}] 跳过开包、清包与取宠，直接回基地继续方案4",
+            "SYSTEM",
+        )
         if not self._new_daily_base_gate_and_confirm(
             regions,
             use_foreground,
@@ -9877,16 +10020,11 @@ class DailyRunner:
         self,
         use_foreground: bool = False,
         start_step: int = 1,
-        *,
-        reconnect_first_step: bool = True,
-        inherit_jita_follow: bool = False,
     ) -> bool:
         """
         新日常方案「4」：
-        ① 顺接时继承机塔跟随并只取三普通；切入时机塔先取到精灵一、
-        跟随并放回精灵一 → 基地门控 + 基地右侧
-        → ②/③ 仅供从中间步骤启动时执行原清包/普通系取宠
-        → ④ 40云霄→map25→41云霄 → ⑤ 41甲烷×2。
+        ① 跳过背包整理，基地门控 + 基地右侧
+        → ② 40云霄→map25→41云霄 → ③ 41甲烷×2。
         """
         start_step = max(1, int(start_step or 1))
         if start_step > NEW_DAILY_SEQ4_MAX_STEP:
@@ -9908,21 +10046,6 @@ class DailyRunner:
             NEW_DAILY_SEQ2_RETURN_BASE_KEY,
             NEW_DAILY_SEQ2_BASE_RIGHT_KEY,
             "对话框.普通确认",
-            "精灵背包.打开精灵背包",
-            "精灵背包.放回仓库",
-            "精灵背包.清空精灵一",
-            "精灵背包.1",
-            "精灵背包.身边跟随",
-            NEW_DAILY_SEQ4_WAREHOUSE_SINGLE_ATTR_KEY,
-            f"精灵仓库.{NEW_DAILY_SEQ4_WAREHOUSE_CATEGORY}",
-            "精灵仓库.打开",
-            "精灵仓库.关闭",
-            "精灵仓库.ALL",
-            "精灵仓库.3",
-            "精灵仓库.5",
-            "精灵仓库.右",
-            "精灵仓库.左",
-            "精灵仓库.放入背包",
             NEW_DAILY_SEQ4_SPOT_41_METHANE_KEY,
             MINING_SUKE_BLACK_KEY,
             MINING_SUKE_WHITE_KEY,
@@ -9931,12 +10054,6 @@ class DailyRunner:
             "对话框.普通确认探针",
             "对话框.普通确认",
         )
-        if start_step <= 1 and not inherit_jita_follow:
-            required = required + (
-                "精灵背包.4",
-                "精灵仓库.双属性",
-                "精灵仓库.机械龙系",
-            )
         for key in required:
             if not regions.get(key):
                 self._emit(f"❌ 新日常方案4 缺少区域：{key}", "ERROR")
@@ -9960,48 +10077,21 @@ class DailyRunner:
         else:
             self._emit(f"📋 [{tag}] 开始执行（前台={use_foreground}）", "SYSTEM")
 
-        # ① 直接切入：重连后机塔先取到精灵一，三普通随后，
-        #    固定跟随并放回精灵一。方案3顺接：继承机塔跟随，
-        #    清包后只取三普通。两条路径都不依赖紫色扫描。
+        # ① 不调整背包，直接回基地并进入方案4地图。
         if start_step <= 1:
             if not self._new_daily_sequence4_first_step(
                 regions,
                 use_foreground,
                 log_tag=f"{tag}·第一步",
-                reconnect_before_setup=reconnect_first_step,
-                inherit_jita_follow=inherit_jita_follow,
             ):
                 return False
 
-        # ② 从第2步启动时保留原清包；第1步已经完成清包，不重复执行。
-        if start_step == 2:
+        # ② 40云霄 → map25 → 41云霄
+        if start_step <= 2:
             if not self._new_daily_gap_before_step(start_step, 2):
                 return False
-            if not self._new_daily_clear_backpack(
-                use_foreground, log_tag=f"{tag}·清空背包"
-            ):
-                return False
-
-        # ③ 从第2/3步启动时保留原普通系取宠；第1步已经完成取宠，不重复执行。
-        if 1 < start_step <= 3:
-            if not self._new_daily_gap_before_step(start_step, 3):
-                return False
-            if not self._new_daily_warehouse_take_reverse_positions(
-                use_foreground,
-                category=NEW_DAILY_SEQ4_WAREHOUSE_CATEGORY,
-                reverse_positions=NEW_DAILY_SEQ4_WAREHOUSE_REVERSE_POSITIONS,
-                right_clicks=NEW_DAILY_SEQ4_WAREHOUSE_RIGHT_CLICKS,
-                log_tag=f"{tag}·仓库",
-                reverse_order=False,
-            ):
-                return False
-
-        # ④ 40云霄 → map25 → 41云霄
-        if start_step <= 4:
-            if not self._new_daily_gap_before_step(start_step, 4):
-                return False
             self._emit(
-                f"④ [{tag}] 执行脚本 {NEW_DAILY_SEQ4_SCRIPT_40_NAME}",
+                f"② [{tag}] 执行脚本 {NEW_DAILY_SEQ4_SCRIPT_40_NAME}",
                 "SYSTEM",
             )
             if not self.run_single_script(
@@ -10016,7 +10106,7 @@ class DailyRunner:
             ):
                 return False
             self._emit(
-                f"④ [{tag}] 执行脚本 {NEW_DAILY_SEQ4_SCRIPT_41_NAME}",
+                f"② [{tag}] 执行脚本 {NEW_DAILY_SEQ4_SCRIPT_41_NAME}",
                 "SYSTEM",
             )
             if not self.run_single_script(
@@ -10027,9 +10117,9 @@ class DailyRunner:
                     "WARN",
                 )
 
-        # ⑤ 41甲烷 ×2
-        if start_step <= 5:
-            if not self._new_daily_gap_before_step(start_step, 5):
+        # ③ 41甲烷 ×2
+        if start_step <= 3:
+            if not self._new_daily_gap_before_step(start_step, 3):
                 return False
             if not self.run_mining_cycles(
                 NEW_DAILY_SEQ4_SPOT_41_METHANE_KEY,
@@ -10148,8 +10238,8 @@ class DailyRunner:
         """
         新日常方案「6」：
         ① 基地门控 → 双击基地右侧
-        → ② 60阿尔法一 → 快速点 60向下 2s
-        → ③ 60阿尔法二 → map105 → 61蘑菇结晶×2
+        → ② 60阿尔法一 → 快速点 60向下 4s
+            → ③ 60阿尔法二 → map105 → 61蘑菇结晶×3
         → ④ 61切换 → map106 → 62纳格晶体×1
         → ⑤ 62豆豆果实×1
         → ⑥ 62切换 → map46 → 双击 63双击一/二
@@ -10232,7 +10322,7 @@ class DailyRunner:
             ):
                 return False
 
-        # ② 60阿尔法一 → 快速点 60向下 2s
+        # ② 60阿尔法一 → 快速点 60向下 4s
         if start_step <= 2:
             if not self._new_daily_gap_before_step(start_step, 2):
                 return False
@@ -10256,7 +10346,7 @@ class DailyRunner:
             ):
                 return False
 
-        # ③ 60阿尔法二 → map105 → 61蘑菇结晶 ×2
+        # ③ 60阿尔法二 → map105 → 61蘑菇结晶 ×3
         if start_step <= 3:
             if not self._new_daily_gap_before_step(start_step, 3):
                 return False
@@ -10768,48 +10858,6 @@ class DailyRunner:
         self._emit(f"✅ [{tag}] 全部步骤完成", "SUCCESS")
         return True
 
-    def _new_daily_run_chaos(
-        self,
-        use_foreground: bool,
-        *,
-        from_daily_chain: bool = False,
-        log_tag: str = "新日常",
-    ) -> bool:
-        """新日常尾段：大乱斗×2。"""
-        if self._should_abort():
-            return False
-        self._emit(f"⏱ [{log_tag}] 3s 后开始【大乱斗x2】…", "SYSTEM")
-        time.sleep(3.0)
-        if self._should_abort():
-            return False
-        return self.run_chaos_battle_x2(
-            use_foreground=use_foreground,
-            from_daily_chain=from_daily_chain,
-        )
-
-    def run_chaos_then_rotation(
-        self,
-        use_foreground: bool,
-        *,
-        rotation_runner: Callable[[], None],
-    ) -> bool:
-        """独立按钮链：大乱斗×2 → 轮换/自定义（各场 30 分钟保护）。"""
-        if self._should_abort():
-            return False
-        self._emit("⏱ 3s 后开始【大乱斗x2】…", "SYSTEM")
-        if not self._sleep_respecting_deadline(3.0, None):
-            return False
-        if not self.run_chaos_battle_x2(
-            use_foreground=use_foreground,
-            from_daily_chain=True,
-        ):
-            return False
-        if self._should_abort():
-            return False
-        self._emit("🔄 大乱斗完成，启动轮换/自定义…", "SYSTEM")
-        rotation_runner()
-        return True
-
     def run_new_daily_sequence_9(
         self,
         use_foreground: bool = False,
@@ -10819,11 +10867,10 @@ class DailyRunner:
         from_daily_chain: bool = False,
     ) -> bool:
         """
-        新日常方案「9」：
-        ① 地图→90太空站→map102+NPC
-           （跳过勇者之塔则直接大乱斗）
-        ② 91勇者→勇者之塔×2→离开
-        ③ map108→5s→92切换→map102+NPC→大乱斗
+        新日常方案「9」：单独运行时先91重连；一键日常链进入时跳过重连，直接执行91勇者。
+
+        无论从单独方案、连续一键日常或方案9的任意恢复步数触发，
+        都必须先走一次「91重连」；不能把旧地图/旧跟随状态带入91勇者。
         """
         start_step = max(1, int(start_step or 1))
         if start_step > NEW_DAILY_SEQ9_MAX_STEP:
@@ -10844,8 +10891,6 @@ class DailyRunner:
         required = (
             NEW_DAILY_SEQ8_MAP_BTN_KEY,
             NEW_DAILY_SEQ9_SPOT_90_KEY,
-            NEW_DAILY_SEQ9_SWITCH_92_KEY,
-            NEW_DAILY_SEQ9_HERO_TOWER_LEAVE_KEY,
         )
         for key in required:
             if not regions.get(key):
@@ -10870,110 +10915,108 @@ class DailyRunner:
                 "SYSTEM",
             )
 
-        # ① 地图 → 90太空站 → map102+NPC
-        if start_step <= 1:
-            if not self._new_daily_click_map_then_delay(
-                regions, use_foreground, log_tag=tag
-            ):
-                return False
-            self._emit(f"🖱️ [{tag}] 点击 {NEW_DAILY_SEQ9_SPOT_90_KEY}", "SYSTEM")
-            if not self._click_region_safe(
-                regions, NEW_DAILY_SEQ9_SPOT_90_KEY, use_foreground
-            ):
-                return False
-            if not self._wait_map_npc_then_delay(
-                NEW_DAILY_SEQ9_MAP_AFTER_90, log_tag=f"{tag}·map102"
-            ):
-                return False
-            if skip_hero_tower:
-                self._emit(
-                    f"⏭️ [{tag}] 已勾选跳过勇者之塔，直接执行大乱斗",
-                    "SYSTEM",
-                )
-                return self._new_daily_run_chaos(
-                    use_foreground,
-                    from_daily_chain=from_daily_chain,
-                    log_tag=tag,
-                )
+        if from_daily_chain:
+            self._emit(
+                f"⏭️ [{tag}] 一键日常链进入方案9：跳过91重连，直接执行91勇者",
+                "SYSTEM",
+            )
+        elif not self._new_daily_sequence9_reconnect_to_map102(
+            regions,
+            use_foreground,
+            log_tag=f"{tag}·91重连",
+        ):
+            return False
+        if skip_hero_tower:
+            self._emit(
+                f"⏭️ [{tag}] 已勾选跳过勇者之塔，91重连完成后交接轮换",
+                "SYSTEM",
+            )
+            self._emit(f"✅ [{tag}] 全部步骤完成", "SUCCESS")
+            return True
 
-        # ② 91勇者 → 勇者之塔×2 → 离开
-        if start_step <= 2 and not skip_hero_tower:
-            if not self._new_daily_gap_before_step(start_step, 2):
-                return False
+        # ② 91勇者 → 勇者之塔×2 → 交接轮换
+        if not self._new_daily_gap_before_step(1, 2):
+            return False
+        self._emit(
+            f"② [{tag}] 执行脚本 {NEW_DAILY_SEQ9_SCRIPT_91_NAME}",
+            "SYSTEM",
+        )
+        if not self.run_single_script(
+            NEW_DAILY_SEQ9_SCRIPT_91_NAME, bg_mode=(not use_foreground)
+        ):
             self._emit(
-                f"② [{tag}] 执行脚本 {NEW_DAILY_SEQ9_SCRIPT_91_NAME}",
-                "SYSTEM",
+                f"⚠️ [{tag}] 脚本 {NEW_DAILY_SEQ9_SCRIPT_91_NAME} 未完全成功",
+                "WARN",
             )
-            if not self.run_single_script(
-                NEW_DAILY_SEQ9_SCRIPT_91_NAME, bg_mode=(not use_foreground)
-            ):
-                self._emit(
-                    f"⚠️ [{tag}] 脚本 {NEW_DAILY_SEQ9_SCRIPT_91_NAME} 未完全成功",
-                    "WARN",
-                )
-                return False
-            self._emit(
-                f"🗼 [{tag}] 勇者之塔×{DEFAULT_HERO_TOWER_BATTLES}",
-                "SYSTEM",
-            )
-            if not self.run_hero_tower(
-                times=DEFAULT_HERO_TOWER_BATTLES,
-                background_mode=(not use_foreground),
-                use_unified_framework=False,
-            ):
-                return False
-            self._emit(
-                f"🖱️ [{tag}] 点击 {NEW_DAILY_SEQ9_HERO_TOWER_LEAVE_KEY}",
-                "INFO",
-            )
-            if not self._click_region_safe(
-                regions, NEW_DAILY_SEQ9_HERO_TOWER_LEAVE_KEY, use_foreground
-            ):
-                return False
-
-        # ③ map108 → 5s → 92切换 → map102+NPC → 大乱斗
-        if start_step <= 3:
-            if not self._new_daily_gap_before_step(start_step, 3):
-                return False
-            self._emit(
-                f"⏳ [{tag}] 等待 map{NEW_DAILY_SEQ9_MAP_AFTER_LEAVE}…",
-                "INFO",
-            )
-            if not self._wait_for_map_kernel(
-                NEW_DAILY_SEQ9_MAP_AFTER_LEAVE,
-                timeout_s=NEW_DAILY_MAP_WAIT_TIMEOUT_SEC,
-            ):
-                self._emit(
-                    f"❌ [{tag}] 等待 map{NEW_DAILY_SEQ9_MAP_AFTER_LEAVE} 超时",
-                    "ERROR",
-                )
-                return False
-            self._emit(
-                f"⏳ [{tag}] 检测到 map{NEW_DAILY_SEQ9_MAP_AFTER_LEAVE}，"
-                f"等待 {NEW_DAILY_SEQ9_MAP108_WAIT_SEC}s…",
-                "INFO",
-            )
-            time.sleep(NEW_DAILY_SEQ9_MAP108_WAIT_SEC)
-            self._emit(
-                f"🖱️ [{tag}] 点击 {NEW_DAILY_SEQ9_SWITCH_92_KEY}",
-                "SYSTEM",
-            )
-            if not self._click_region_safe(
-                regions, NEW_DAILY_SEQ9_SWITCH_92_KEY, use_foreground
-            ):
-                return False
-            if not self._wait_map_npc_then_delay(
-                NEW_DAILY_SEQ9_MAP_AFTER_92, log_tag=f"{tag}·map102"
-            ):
-                return False
-            if not self._new_daily_run_chaos(
-                use_foreground,
-                from_daily_chain=from_daily_chain,
-                log_tag=tag,
-            ):
-                return False
+            return False
+        self._emit(
+            f"🗼 [{tag}] 勇者之塔×{DEFAULT_HERO_TOWER_BATTLES}",
+            "SYSTEM",
+        )
+        if not self.run_hero_tower(
+            times=DEFAULT_HERO_TOWER_BATTLES,
+            background_mode=(not use_foreground),
+            use_unified_framework=False,
+        ):
+            return False
+        self._emit(
+            f"✅ [{tag}] 勇者之塔战胜完成：日常战斗尾段已取消，交接轮换",
+            "SUCCESS",
+        )
 
         self._emit(f"✅ [{tag}] 全部步骤完成", "SUCCESS")
+        return True
+
+    def _new_daily_sequence9_reconnect_to_map102(
+        self,
+        regions,
+        use_foreground: bool,
+        *,
+        log_tag: str,
+    ) -> bool:
+        """方案9统一前置：刷新回基地、跟随精灵一，并进入map102。"""
+        drr = getattr(self.bot, "dar_route_runner", None)
+        if drr is None:
+            self._emit(f"❌ [{log_tag}] 缺少 dar_route_runner，无法执行91重连", "ERROR")
+            return False
+        stop_event = getattr(self.bot, "_stop_event", None) or self._new_daily_stop_event()
+        self._emit(
+            f"🔄 [{log_tag}] 刷新回基地→跟随精灵一→90太空站→map102",
+            "SYSTEM",
+        )
+        if not drr.run_refresh_login_until_map(
+            use_foreground,
+            stop_event,
+            include_base_and_map_gate=True,
+        ):
+            self._emit(f"❌ [{log_tag}] 刷新回基地门控失败", "ERROR")
+            return False
+        if not drr._pre_daily_follow_pet_one_after_daily_six_pets(
+            use_foreground,
+            stop_event,
+            log_tag=f"{log_tag}·精灵一跟随",
+        ):
+            self._emit(f"❌ [{log_tag}] 精灵一跟随失败", "ERROR")
+            return False
+        if not self._new_daily_click_map_then_delay(
+            regions,
+            use_foreground,
+            log_tag=log_tag,
+        ):
+            return False
+        self._emit(f"🖱️ [{log_tag}] 点击 {NEW_DAILY_SEQ9_SPOT_90_KEY}", "SYSTEM")
+        if not self._click_region_safe(
+            regions,
+            NEW_DAILY_SEQ9_SPOT_90_KEY,
+            use_foreground,
+        ):
+            return False
+        if not self._wait_map_npc_then_delay(
+            NEW_DAILY_SEQ9_MAP_AFTER_90,
+            log_tag=f"{log_tag}·map102",
+        ):
+            return False
+        self._emit(f"✅ [{log_tag}] 已到map102+newNpc，开始91勇者", "SUCCESS")
         return True
 
     def _is_region_pure_white(
@@ -11504,7 +11547,7 @@ class DailyRunner:
         *,
         log_tag: str,
     ) -> str:
-        """Run the Saturday 683 plan without switching to the other Lanlan pets."""
+        """Run the Saturday 683 plan; on defeat, switch to purple then escape."""
         self._emit("⚔️ [岚岚683] Stage 3：三次二技能后按血量探针攻击", "INFO")
         self._unified_framework._stage3_exit_reason = "normal"
         self._unified_framework._battle_capsule_counts = {}
@@ -11554,17 +11597,20 @@ class DailyRunner:
                 dar_runner,
                 config,
                 probe_model,
-                target_switch_color="blue",
+                # 683 is already the only cyan pet in Saturday's party.  Its
+                # death fallback must therefore use purple 1337 before leaving
+                # the battle, rather than attempting to select cyan again.
+                target_switch_color="purple",
                 log_tag=log_tag,
                 round_idx=round_idx,
                 escape_after_target_switch=True,
             )
             if wait_result == "battle_end":
                 return finish("ended")
-            if wait_result == "switched_blue_escape":
+            if wait_result == "switched_purple_escape":
                 escape_after_switch = True
                 self._emit(
-                    f"🔄 [{log_tag}] 683 被击败后已完成青色换宠，下一回合执行逃跑",
+                    f"🔄 [{log_tag}] 683 被击败后已完成紫色换宠，下一回合执行逃跑",
                     "WARN",
                 )
             if wait_result in ("abort", "timeout", "switch_failed"):
@@ -11572,7 +11618,7 @@ class DailyRunner:
 
             round_idx += 1
             if escape_after_switch:
-                return escape_retry("683 换宠完成后的下一回合")
+                return escape_retry("683 紫色换宠完成后的下一回合")
             first_actions = int(battle_state.get("first_actions", 0))
             if first_actions < first_skill2_target:
                 battle_state["first_actions"] = first_actions + 1
@@ -12409,15 +12455,20 @@ class DailyRunner:
         *,
         log_tag: str,
         timeout_s: Optional[float] = None,
+        warehouse_prefix: str = "精灵仓库",
     ) -> bool:
         """Select the scanned warehouse slot and require its yellow selection probe."""
         slot = int(slot)
-        slot_cn = ("一", "二", "三", "四", "五", "六", "七", "八", "九")
+        slot_cn = (
+            NEW_WAREHOUSE_SELECTION_NAMES
+            if warehouse_prefix == NEW_WAREHOUSE_PREFIX
+            else LEGACY_WAREHOUSE_SELECTION_NAMES
+        )
         if not 1 <= slot <= len(slot_cn):
             self._emit(f"❌ [{log_tag}] 非法仓库槽位：{slot}", "ERROR")
             return False
-        slot_key = f"精灵仓库.{slot}"
-        selected_key = f"精灵仓库.选中{slot_cn[slot - 1]}"
+        slot_key = f"{warehouse_prefix}.{slot}"
+        selected_key = f"{warehouse_prefix}.选中{slot_cn[slot - 1]}"
         if not regions.get(slot_key) or not regions.get(selected_key):
             self._emit(f"❌ [{log_tag}] 缺少区域：{slot_key} 或 {selected_key}", "ERROR")
             return False
@@ -12474,9 +12525,10 @@ class DailyRunner:
         regions,
         *,
         log_tag: str,
+        warehouse_prefix: str = "精灵仓库",
     ) -> bool:
         """Wait for the warehouse display to leave its dark-blue loading state."""
-        probe_key = "精灵仓库.展示探针"
+        probe_key = f"{warehouse_prefix}.展示探针"
         if not regions.get(probe_key):
             self._emit(f"❌ [{log_tag}] 缺少区域：{probe_key}", "ERROR")
             return False
@@ -12513,13 +12565,14 @@ class DailyRunner:
         use_foreground: bool,
         *,
         log_tag: str,
+        warehouse_prefix: str = "精灵仓库",
     ) -> bool:
         """Clear release left/normal confirms while tracking warehouse slot 1."""
         drr = getattr(self.bot, "dar_route_runner", None)
         regions = getattr(self.bot, "regions", None)
         if drr is None or regions is None:
             return False
-        slot_key = "精灵仓库.1"
+        slot_key = f"{warehouse_prefix}.1"
         required = (
             slot_key,
             "对话框.左边确认",
@@ -12606,12 +12659,12 @@ class DailyRunner:
                             )
                         else:
                             phase = "wait_four_colors"
-                            self._emit(f"✅ [{log_tag}] 左边11已完成，等待 精灵仓库.1 变四色之一", "SUCCESS")
+                            self._emit(f"✅ [{log_tag}] 左边11已完成，等待 {slot_key} 变四色之一", "SUCCESS")
 
             if phase == "left_11" and left_seen and slot_state in four_colors:
                 if not middle_four_seen:
                     self._emit(
-                        f"🎨 [{log_tag}] 左边11期间捕捉到 精灵仓库.1={slot_state}，"
+                        f"🎨 [{log_tag}] 左边11期间捕捉到 {slot_key}={slot_state}，"
                         "将作为中间四色推进依据",
                         "DEBUG",
                     )
@@ -12710,13 +12763,15 @@ class DailyRunner:
         *,
         log_tag: str,
         timeout_s: float = 8.0,
+        warehouse_prefix: str = "精灵仓库",
     ) -> bool:
         """Keep selecting a warehouse category until slot 1 reflects the expected page state."""
         if not regions.get(category_key):
             self._emit(f"❌ [{log_tag}] 缺少区域：{category_key}", "ERROR")
             return False
-        if not regions.get("精灵仓库.1"):
-            self._emit(f"❌ [{log_tag}] 缺少区域：精灵仓库.1", "ERROR")
+        slot_key = f"{warehouse_prefix}.1"
+        if not regions.get(slot_key):
+            self._emit(f"❌ [{log_tag}] 缺少区域：{slot_key}", "ERROR")
             return False
 
         t0 = time.time()
@@ -12724,7 +12779,7 @@ class DailyRunner:
         last_log = 0.0
         expected = "/".join(sorted(wanted_colors))
         self._emit(
-            f"⏳ [{log_tag}] 首次点击 {category_key}，等待 0.8s 后追踪 精灵仓库.1",
+            f"⏳ [{log_tag}] 首次点击 {category_key}，等待 0.8s 后追踪 {slot_key}",
             "DEBUG",
         )
         if not self._click_region_safe(regions, category_key, use_foreground):
@@ -12734,18 +12789,18 @@ class DailyRunner:
         while time.time() - t0 < timeout_s:
             if self._should_abort():
                 return False
-            rgb = mean_rgb_for_region_key(regions, "精灵仓库.1")
+            rgb = mean_rgb_for_region_key(regions, slot_key)
             color = self._psychic_exp_slot_color(rgb)
             if color in wanted_colors:
                 self._emit(
-                    f"✅ [{log_tag}] {category_key} 已就绪：精灵仓库.1 RGB={rgb} -> {color}",
+                    f"✅ [{log_tag}] {category_key} 已就绪：{slot_key} RGB={rgb} -> {color}",
                     "SUCCESS",
                 )
                 return True
             attempts += 1
             if time.time() - last_log >= 1.0:
                 self._emit(
-                    f"⏳ [{log_tag}] 点击 {category_key} 等待 精灵仓库.1 变为 {expected}："
+                    f"⏳ [{log_tag}] 点击 {category_key} 等待 {slot_key} 变为 {expected}："
                     f"RGB={rgb} -> {color}，尝试 {attempts}",
                     "DEBUG",
                 )
@@ -12755,60 +12810,87 @@ class DailyRunner:
             attempts += 1
             time.sleep(0.25)
 
-        rgb = mean_rgb_for_region_key(regions, "精灵仓库.1")
+        rgb = mean_rgb_for_region_key(regions, slot_key)
         color = self._psychic_exp_slot_color(rgb)
         self._emit(
-            f"❌ [{log_tag}] 点击 {category_key} 超时：精灵仓库.1 RGB={rgb} -> {color}，"
+            f"❌ [{log_tag}] 点击 {category_key} 超时：{slot_key} RGB={rgb} -> {color}，"
             f"期望 {expected}",
             "ERROR",
         )
         return False
 
     def run_one_click_release_mode(self, use_foreground: bool = False) -> bool:
-        """Release cyan pets in configured warehouse categories, scanning every page to its end."""
+        """Run the existing nine-slot warehouse release flow unchanged."""
+        return self._run_one_click_release_mode_for_warehouse(
+            use_foreground=use_foreground,
+            warehouse_prefix="精灵仓库",
+            selection_names=LEGACY_WAREHOUSE_SELECTION_NAMES,
+            log_tag="一键放生",
+        )
+
+    def run_new_one_click_release_mode(self, use_foreground: bool = False) -> bool:
+        """Run the independent 28-slot new-warehouse release flow."""
+        return self._run_one_click_release_mode_for_warehouse(
+            use_foreground=use_foreground,
+            warehouse_prefix=NEW_WAREHOUSE_PREFIX,
+            selection_names=NEW_WAREHOUSE_SELECTION_NAMES,
+            log_tag="新仓库一键放生",
+        )
+
+    def _run_one_click_release_mode_for_warehouse(
+        self,
+        *,
+        use_foreground: bool,
+        warehouse_prefix: str,
+        selection_names: Sequence[str],
+        log_tag: str,
+    ) -> bool:
+        """Release cyan pets with one explicitly selected warehouse layout."""
+        self._last_one_click_release_summary = None
+        tag = str(log_tag)
         regions = getattr(self.bot, "regions", None)
         drr = getattr(self.bot, "dar_route_runner", None)
         if regions is None or drr is None:
-            self._emit("❌ [一键放生] 缺少 regions 或 dar_route_runner", "ERROR")
+            self._emit(f"❌ [{tag}] 缺少 regions 或 dar_route_runner", "ERROR")
             return False
+        slot_count = len(selection_names)
         required = (
             "精灵背包.打开精灵背包",
             "精灵背包.精灵仓库",
-            "精灵仓库.ALL",
-            "精灵仓库.单属性",
-            "精灵仓库.双属性",
-            "精灵仓库.自然系",
-            "精灵仓库.机械系",
-            "精灵仓库.超能系",
-            "精灵仓库.普通系",
-            "精灵仓库.冰系",
-            "精灵仓库.暗影系",
-            "精灵仓库.水超能",
-            "精灵仓库.右",
-            "精灵仓库.放生",
-            "精灵仓库.关闭",
-            "精灵仓库.展示探针",
+            f"{warehouse_prefix}.ALL",
+            f"{warehouse_prefix}.单属性",
+            f"{warehouse_prefix}.双属性",
+            f"{warehouse_prefix}.自然系",
+            f"{warehouse_prefix}.机械系",
+            f"{warehouse_prefix}.超能系",
+            f"{warehouse_prefix}.普通系",
+            f"{warehouse_prefix}.冰系",
+            f"{warehouse_prefix}.暗影系",
+            f"{warehouse_prefix}.水超能",
+            f"{warehouse_prefix}.右",
+            f"{warehouse_prefix}.放生",
+            f"{warehouse_prefix}.关闭",
+            f"{warehouse_prefix}.展示探针",
             "对话框.左边确认",
             "对话框.普通确认",
         )
         for key in required:
             if not regions.get(key):
-                self._emit(f"❌ [一键放生] 缺少区域：{key}", "ERROR")
+                self._emit(f"❌ [{tag}] 缺少区域：{key}", "ERROR")
                 return False
-        for slot in range(1, 10):
-            if not regions.get(f"精灵仓库.{slot}"):
-                self._emit(f"❌ [一键放生] 缺少区域：精灵仓库.{slot}", "ERROR")
+        for slot in range(1, slot_count + 1):
+            if not regions.get(f"{warehouse_prefix}.{slot}"):
+                self._emit(f"❌ [{tag}] 缺少区域：{warehouse_prefix}.{slot}", "ERROR")
                 return False
-        for slot_cn in ("一", "二", "三", "四", "五", "六", "七", "八", "九"):
-            selection_key = f"精灵仓库.选中{slot_cn}"
+        for slot_cn in selection_names:
+            selection_key = f"{warehouse_prefix}.选中{slot_cn}"
             if not regions.get(selection_key):
-                self._emit(f"❌ [一键放生] 缺少区域：{selection_key}", "ERROR")
+                self._emit(f"❌ [{tag}] 缺少区域：{selection_key}", "ERROR")
                 return False
 
         from core.logger import kernel_cursor
 
         stop_event = getattr(self.bot, "_stop_event", threading.Event())
-        tag = "一键放生"
         self._emit(f"🐾 [{tag}] 打开精灵背包", "SYSTEM")
         if not self._click_region_safe(regions, "精灵背包.打开精灵背包", use_foreground):
             return False
@@ -12837,6 +12919,7 @@ class DailyRunner:
             use_foreground,
             stop_event,
             log_tag=f"{tag}·仓库ALL",
+            warehouse_prefix=warehouse_prefix,
         ):
             return False
 
@@ -12846,16 +12929,17 @@ class DailyRunner:
         for category_index, (mode_name, category) in enumerate(categories):
             if self._should_abort():
                 return False
-            mode_key = f"精灵仓库.{mode_name}"
-            category_key = f"精灵仓库.{category}"
+            mode_key = f"{warehouse_prefix}.{mode_name}"
+            category_key = f"{warehouse_prefix}.{category}"
             if category_index:
                 self._emit(f"📂 [{tag}] 切换 {category} 前以自然系复位到第一页", "SYSTEM")
                 if not self._one_click_release_click_category_until_slot1_color(
                     regions,
-                    "精灵仓库.自然系",
+                    f"{warehouse_prefix}.自然系",
                     {"white"},
                     use_foreground,
                     log_tag=f"{tag}·{category}·自然系复位",
+                    warehouse_prefix=warehouse_prefix,
                 ):
                     return False
             self._emit(f"📂 [{tag}] 切换 {mode_name}·{category}", "SYSTEM")
@@ -12868,6 +12952,7 @@ class DailyRunner:
                 {"orange", "cyan", "purple"},
                 use_foreground,
                 log_tag=f"{tag}·{category}·首页就绪",
+                warehouse_prefix=warehouse_prefix,
             ):
                 return False
 
@@ -12879,10 +12964,10 @@ class DailyRunner:
                 self._emit(f"🔎 [{tag}] {category} 第{page}页扫描", "INFO")
                 slot = 1
                 releases_on_page = 0
-                while slot <= 9:
+                while slot <= slot_count:
                     if self._should_abort():
                         return False
-                    key = f"精灵仓库.{slot}"
+                    key = f"{warehouse_prefix}.{slot}"
                     rgb = mean_rgb_for_region_key(regions, key)
                     color = self._psychic_exp_slot_color(rgb)
                     self._emit(f"🔎 [{tag}] {category} {key} RGB={rgb} -> {color}", "DEBUG")
@@ -12895,18 +12980,21 @@ class DailyRunner:
                         slot,
                         use_foreground,
                         log_tag=f"{tag}·{category}·{page}页·{slot}·选中",
+                        warehouse_prefix=warehouse_prefix,
                     ):
                         return False
                     if not self._one_click_release_wait_display_probe_light_blue(
                         regions,
                         log_tag=f"{tag}·{category}·{page}页·{slot}·展示就绪",
+                        warehouse_prefix=warehouse_prefix,
                     ):
                         return False
-                    if not self._click_region_safe(regions, "精灵仓库.放生", use_foreground):
+                    if not self._click_region_safe(regions, f"{warehouse_prefix}.放生", use_foreground):
                         return False
                     if not self._one_click_release_dismiss_confirmations(
                         use_foreground,
                         log_tag=f"{tag}·{category}·{page}页·{slot}",
+                        warehouse_prefix=warehouse_prefix,
                     ):
                         return False
                     released_total += 1
@@ -12919,7 +13007,8 @@ class DailyRunner:
                     time.sleep(0.25)
                     # 放生后后续精灵会补到当前格位，必须原地重扫。
 
-                right_rgb = mean_rgb_for_region_key(regions, "精灵仓库.右")
+                right_key = f"{warehouse_prefix}.右"
+                right_rgb = mean_rgb_for_region_key(regions, right_key)
                 if drr._warehouse_right_rgb_is_end(right_rgb):
                     self._emit(
                         f"✅ [{tag}] {category} 已扫描至末页：{page}页，放生={released_by_category[category]}",
@@ -12936,13 +13025,17 @@ class DailyRunner:
                         "ERROR",
                     )
                     return False
-                if not self._click_region_safe(regions, "精灵仓库.右", use_foreground):
+                if not self._click_region_safe(regions, right_key, use_foreground):
                     return False
                 page_turns += 1
                 time.sleep(0.45)
                 page += 1
         self._emit(f"📦 [{tag}] 关闭精灵仓库", "SYSTEM")
-        drr._click_pet_warehouse_close(use_foreground, log_tag=tag)
+        drr._click_pet_warehouse_close(
+            use_foreground,
+            log_tag=tag,
+            warehouse_prefix=warehouse_prefix,
+        )
         time.sleep(0.5)
         self._emit(f"💼 [{tag}] 放生完成，关闭精灵背包", "INFO")
         drr._close_pet_bag_with_verify(
@@ -12956,6 +13049,10 @@ class DailyRunner:
             f"{category}={released_by_category[category]}"
             for _mode, category in categories
         )
+        self._last_one_click_release_summary = {
+            "released_total": released_total,
+            "released_by_category": dict(released_by_category),
+        }
         self._emit(
             f"✅ [{tag}] 完成，累计放生青色精灵={released_total}；{category_summary}",
             "SUCCESS",
@@ -13109,10 +13206,12 @@ class DailyRunner:
             return False
         time.sleep(0.5)
         if append_record:
-            self._append_yilu_daily_record(
+            if not self._append_yilu_daily_record(
                 phase="released",
                 note="依卢战后放生完成（一次性胜利后不恢复）",
-            )
+            ):
+                self._emit(f"❌ [{log_tag}] 放生完成但放生记录写入失败", "ERROR")
+                return False
         return True
 
     def _run_yilu_rare_battle(
@@ -13176,11 +13275,11 @@ class DailyRunner:
                     return "capsule"
                 return "switch"
 
-            if state["skill2_after_jita"] < 3:
+            if state["skill2_after_jita"] < YILU_JITA_SKILL2_COUNT:
                 state["skill2_after_jita"] += 1
                 self._emit(
                     f"🎯 [{log_tag}] 第{round_idx}回合：机塔出战后二技能 "
-                    f"{state['skill2_after_jita']}/3",
+                    f"{state['skill2_after_jita']}/{YILU_JITA_SKILL2_COUNT}",
                     "INFO",
                 )
                 return "skill2"
@@ -13190,7 +13289,7 @@ class DailyRunner:
                 state["skill1_count"] = 1
                 state["next_skill1"] = False
                 self._emit(
-                    f"🎯 [{log_tag}] 第{round_idx}回合：三次二技能后开始技能一红探针捕捉循环",
+                    f"🎯 [{log_tag}] 第{round_idx}回合：{YILU_JITA_SKILL2_COUNT}次二技能后开始技能一红探针捕捉循环",
                     "INFO",
                 )
                 return "skill"
@@ -13282,12 +13381,21 @@ class DailyRunner:
             return False
 
         state["battle_started"] = True
-        self._emit(f"⚔️ [{log_tag}] PetItem 已出现，进入三次二技能 + 红探针捕捉流程", "SYSTEM")
+        self._emit(
+            f"⚔️ [{log_tag}] PetItem 已出现，进入{YILU_JITA_SKILL2_COUNT}次二技能 + 红探针捕捉流程",
+            "SYSTEM",
+        )
         if not self._unified_framework.stage3_battle_loop(config):
             self._emit(f"❌ [{log_tag}] 战斗循环失败", "ERROR")
             return False
 
         self._unified_framework.stage4_post_battle(config, is_training_room=False)
+        if not self._append_yilu_daily_record(
+            phase="captured",
+            note="依卢战斗结束，已确认捕捉",
+        ):
+            self._emit(f"❌ [{log_tag}] 捕捉成功但捕捉记录写入失败，停止后续放生", "ERROR")
+            return False
         if not self._run_yilu_release_from_closed_bag(
             regions,
             use_foreground,
@@ -13490,7 +13598,7 @@ class DailyRunner:
         use_foreground: bool = False,
         window_deadline: Optional[datetime] = None,
     ) -> bool:
-        """依卢按钮：重连后进入108，白探针消失后扫依卢1-6橙点，入战后切机塔三次二技能，再走技能一红探针捕捉。"""
+        """依卢按钮：重连后进入108，白探针消失后扫依卢1-6橙点，入战后切机塔两次二技能，再走技能一红探针捕捉。"""
         if not window_manager.find_window():
             self._emit("❌ 未检测到游戏窗口", "ERROR")
             return False
@@ -13501,6 +13609,20 @@ class DailyRunner:
             return False
 
         tag = "依卢"
+        if self._yilu_has_capture_record_today():
+            if self._yilu_has_release_record_today():
+                self._emit(f"🧾 [{tag}] 今日已有捕捉与放生记录，跳过依卢流程", "SYSTEM")
+                return True
+            self._emit(
+                f"🧾 [{tag}] 今日已有捕捉记录、缺少放生记录；跳过捕捉，直接执行放生",
+                "SYSTEM",
+            )
+            return self._run_yilu_release_from_closed_bag(
+                regions,
+                use_foreground,
+                log_tag=f"{tag}·已有捕捉记录",
+                append_record=True,
+            )
         if not self._yilu_window_available(window_deadline, log_tag=tag):
             return False
         stop_check = lambda: self._should_abort() or self._yilu_window_expired(
@@ -13510,18 +13632,6 @@ class DailyRunner:
             return False
         if not self._yilu_window_available(window_deadline, log_tag=tag):
             return False
-        if self._yilu_has_daily_record_today():
-            self._emit(
-                f"🧾 [{tag}] 今日 06:00 业务日内已有记录，跳过太空站与捕捉，直接执行放生且不恢复",
-                "SYSTEM",
-            )
-            return self._run_yilu_release_from_closed_bag(
-                regions,
-                use_foreground,
-                log_tag=f"{tag}·今日已记录",
-                append_record=False,
-            )
-
         required = (
             NEW_DAILY_SEQ8_MAP_BTN_KEY,
             NEW_DAILY_SEQ9_SPOT_90_KEY,
@@ -13621,7 +13731,13 @@ class DailyRunner:
         start_step: int = 1,
         track_progress: bool = False,
     ) -> bool:
-        """一键新日常：从指定方案顺序执行到 9，首个方案可从指定步数开始。"""
+        """一键新日常：从指定方案顺序执行到 9，方案9固定不进入勇者之塔。"""
+        if not skip_hero_tower:
+            self._emit(
+                "⏭️ [一键新日常] 方案9勇者之塔已移出一键链，固定跳过",
+                "SYSTEM",
+            )
+        skip_hero_tower = True
         start_v = (start_variant or "1").strip()
         try:
             first_step = max(1, int(start_step or 1))
@@ -14830,14 +14946,21 @@ class DailyRunner:
         if rgb is None:
             return "unknown"
         r, g, b = rgb
-        if r >= 245 and g >= 245 and b >= 245:
+        # 白色要求 R 也足够高，且三通道接近；避免浅青色被白色抢先识别。
+        if r >= 250 and g >= 245 and b >= 245 and max(rgb) - min(rgb) <= 18:
             return "white"
         if r >= 200 and 70 <= g <= 200 and b <= 110:
             return "orange"
-        # 兼容新显示器高亮青色的红通道偏移（实测最高约195）。
-        if b >= 145 and g >= 120 and r <= 205:
+        # 青色不再限制 R 的绝对值，改看 G/B 相对 R 的优势，兼容高亮显示器。
+        if g >= 150 and b >= 180 and (g - r) >= 18 and (b - r) >= 20:
             return "cyan"
-        if r >= 95 and b >= 120 and g <= 145 and (b - g) >= 25:
+        if (
+            r >= 45
+            and b >= 60
+            and g <= 80
+            and (r - g) >= 25
+            and (b - g) >= 35
+        ):
             return "purple"
         return "unknown"
 
@@ -16098,7 +16221,7 @@ class DailyRunner:
             return fail("to日常2或海洋能量交接失败")
         if not self.run_new_daily_chain_1_to_9(
             use_foreground,
-            skip_hero_tower=False,
+            skip_hero_tower=True,
             from_daily_chain=True,
             start_variant="1",
             start_step=1,
@@ -16189,12 +16312,12 @@ class DailyRunner:
         self._pick_pet_exp_refresh_retry_requested = False
         if skip_refresh_login:
             self._emit(
-                f"📋 [{tag}] 孵化后原地清包，不执行刷新重连；后续必接一键日常",
+                f"📋 [{tag}] 孵化后原地签到再清包，不执行刷新重连；后续必接一键日常",
                 "SYSTEM",
             )
         else:
             self._emit(
-                f"📋 [{tag}] 开始：重连回基地中右→清包→签到→1AND1→小蜜蜂(仅第28-31次签到)→1AND1→接受任务→条件经验→日常六宠→欢乐谷→橙色跟随→to日常→一键日常",
+                f"📋 [{tag}] 开始：重连回基地中右→签到→1AND1→小蜜蜂(仅第28-31次签到)→1AND1→关闭签到→清包→接受任务→条件经验→日常六宠→欢乐谷→橙色跟随→to日常→一键日常",
                 "SYSTEM",
             )
             if not self._hatch_exp_prepare_refresh_login(use_foreground, log_tag=tag):
@@ -16205,9 +16328,6 @@ class DailyRunner:
             if not self._click_region_safe(regions, "刷新.基地右侧", use_foreground):
                 return retry_whole("点击刷新.基地右侧失败")
             time.sleep(0.3)
-        if not drr._rotation_step2_clear_backpack(use_foreground, stop_event, log_tag=f"{tag}·首次清包"):
-            return retry_whole("首次清空背包失败")
-
         drr._pre_daily_run_script_if_present(
             "每日签到",
             use_foreground,
@@ -16266,6 +16386,10 @@ class DailyRunner:
                 drr._sleep_abortable(stop_event, 0.3)
             except Exception:
                 pass
+
+        if not drr._rotation_step2_clear_backpack(use_foreground, stop_event, log_tag=f"{tag}·首次清包"):
+            return retry_whole("首次清空背包失败")
+
         if not drr._pre_daily_run_script_if_present(
             "接受任务",
             use_foreground,
@@ -18051,14 +18175,9 @@ class DailyRunner:
         if v == "3":
             return self.run_new_daily_sequence_3(use_foreground, start_step=step)
         if v == "4":
-            continue_from_previous = bool(
-                from_daily_chain and not is_chain_entry_variant
-            )
             return self.run_new_daily_sequence_4(
                 use_foreground,
                 start_step=step,
-                reconnect_first_step=not continue_from_previous,
-                inherit_jita_follow=continue_from_previous,
             )
         if v == "5":
             return self.run_new_daily_sequence_5(use_foreground, start_step=step)

@@ -8,6 +8,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple
 
 from core.dar_route_runner import WildCaptureProfile
+from core.mode_naming import normalize_route_hint
 
 SCHEMA = "nieopilot_wild_mode_v1"
 WILD_MODES_DIR = os.path.join("assets", "wild_modes")
@@ -59,7 +60,7 @@ def _parse_int_list(raw: Any) -> Tuple[int, ...]:
 
 
 def manifest_to_profile(data: Dict[str, Any]) -> WildCaptureProfile:
-    route_hint = str(data.get("route_hint") or data.get("name") or "").strip()
+    route_hint = normalize_route_hint(str(data.get("route_hint") or data.get("name") or ""))
     slug = str(data.get("slug") or slugify(route_hint)).strip()
     map_b = int(data["map_b_id"])
     target_pets = _parse_int_list(data.get("target_pet_ids"))
@@ -78,6 +79,14 @@ def manifest_to_profile(data: Dict[str, Any]) -> WildCaptureProfile:
     if not entry_stem and map_a_int is not None:
         entry_stem = f"{map_a_int}to{map_b}"
     to_script = str(data.get("to_script") or f"to{route_hint}").strip()
+    if to_script.lower().startswith("toto"):
+        to_script = "to" + to_script[4:]
+    valid_points = {str(i) for i in range(1, 10)}
+    skip_route_points = tuple(
+        str(x).strip()
+        for x in (data.get("skip_route_points") or [])
+        if str(x).strip() in valid_points
+    )
 
     return WildCaptureProfile(
         name=display_name,
@@ -92,6 +101,7 @@ def manifest_to_profile(data: Dict[str, Any]) -> WildCaptureProfile:
         to_script=to_script,
         map_zero_id=map_a_int,
         map_entry_stem=entry_stem or None,
+        skip_route_points=skip_route_points,
     )
 
 
@@ -145,7 +155,9 @@ def build_manifest(
     target_mp3_ids: Tuple[int, ...],
     delete_swf_ids: Tuple[int, ...],
     import_from: Optional[str] = None,
+    skip_route_points: Optional[Tuple[str, ...]] = None,
 ) -> Dict[str, Any]:
+    route_hint = normalize_route_hint(route_hint)
     slug = slugify(route_hint)
     primary = target_pet_ids[0] if target_pet_ids else 0
     return {
@@ -161,6 +173,7 @@ def build_manifest(
         "target_mp3_ids": list(target_mp3_ids) if target_mp3_ids else list(target_pet_ids),
         "delete_swf_ids": list(delete_swf_ids),
         "import_from": import_from,
+        "skip_route_points": list(skip_route_points or []),
     }
 
 

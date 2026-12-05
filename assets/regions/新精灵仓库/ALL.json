@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.ALL",
+    "category": "新精灵仓库",
+    "name": "ALL",
+    "shape": "polygon",
+    "points": [
+        [
+            379,
+            534
+        ],
+        [
+            381,
+            534
+        ],
+        [
+            381,
+            536
+        ],
+        [
+            379,
+            536
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:12:00",
+        "desc": "region_viewer"
+    }
+}

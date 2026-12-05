@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.飞行超能",
+    "category": "新精灵仓库",
+    "name": "飞行超能",
+    "shape": "polygon",
+    "points": [
+        [
+            159,
+            349
+        ],
+        [
+            161,
+            349
+        ],
+        [
+            161,
+            351
+        ],
+        [
+            159,
+            351
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=10"
+    }
+}

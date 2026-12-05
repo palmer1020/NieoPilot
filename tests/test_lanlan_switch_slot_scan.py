@@ -21,7 +21,7 @@ class _FakeDarRunner:
         if rgb is None:
             return None
         r, g, b = rgb
-        if r >= 210 and 95 <= g <= 190 and b <= 90:
+        if r >= 175 and 80 <= g <= 190 and b <= 90 and (r - g) >= 50 and (g - b) >= 40:
             return "orange"
         if b >= 175 and g >= 150 and r <= 205:
             return "blue"

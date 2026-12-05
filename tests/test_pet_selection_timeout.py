@@ -14,7 +14,7 @@ class PetSelectionTimeoutTests(unittest.TestCase):
         runner._emit = lambda *_args, **_kwargs: None
         return runner
 
-    def test_generic_selection_keeps_retrying_for_at_least_three_seconds(self):
+    def test_generic_selection_keeps_retrying_for_at_least_eight_seconds(self):
         runner = self._runner()
         clock = [0.0]
         checks = []
@@ -39,8 +39,8 @@ class PetSelectionTimeoutTests(unittest.TestCase):
             )
 
         self.assertFalse(ok)
-        self.assertGreaterEqual(clock[0], 3.0)
-        self.assertGreaterEqual(checks[-1], 3.0)
+        self.assertGreaterEqual(clock[0], 8.0)
+        self.assertGreaterEqual(checks[-1], 8.0)
         self.assertGreater(len(checks), 5)
 
     def test_generic_selection_still_returns_immediately_after_success(self):

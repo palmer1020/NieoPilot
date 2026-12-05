@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.双属性",
+    "category": "新精灵仓库",
+    "name": "双属性",
+    "shape": "polygon",
+    "points": [
+        [
+            239,
+            169
+        ],
+        [
+            241,
+            169
+        ],
+        [
+            241,
+            171
+        ],
+        [
+            239,
+            171
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:23:00",
+        "desc": "region_viewer"
+    }
+}

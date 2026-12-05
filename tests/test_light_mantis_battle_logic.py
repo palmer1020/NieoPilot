@@ -94,6 +94,27 @@ class LightMantisBattleLogicTests(unittest.TestCase):
         self.assertEqual(result, "retry_after_escape")
         self.assertEqual(runner._unified_framework.actions, [("escape", 1)])
 
+    def test_683_defeat_switches_purple_then_escapes(self) -> None:
+        runner = self._runner()
+        target_colors = []
+        runner._lanlan_wait_round_blue_or_switch = (
+            lambda *_args, target_switch_color, **_kwargs: (
+                target_colors.append(target_switch_color) or "switched_purple_escape"
+            )
+        )
+
+        result = runner._run_lanlan_683_battle_loop(
+            {},
+            SimpleNamespace(round_timeout_sec=60.0, use_foreground=False),
+            SimpleNamespace(),
+            {},
+            log_tag="岚岚683测试",
+        )
+
+        self.assertEqual(result, "retry_after_escape")
+        self.assertEqual(target_colors, ["purple"])
+        self.assertEqual(runner._unified_framework.actions, [("escape", 2)])
+
     def test_light_mantis_yellow_completion_skips_recovery(self) -> None:
         runner = self._runner()
         runner.bot.dar_route_runner = SimpleNamespace()

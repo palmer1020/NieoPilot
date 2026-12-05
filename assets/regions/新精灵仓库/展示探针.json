@@ -1,0 +1,19 @@
+{
+    "key": "新精灵仓库.展示探针",
+    "category": "新精灵仓库",
+    "name": "展示探针",
+    "shape": "polygon",
+    "points": [
+        [1024, 521],
+        [1026, 521],
+        [1026, 523],
+        [1024, 523]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:44:00",
+        "desc": "release display blue readiness probe"
+    }
+}

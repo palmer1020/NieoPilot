@@ -26,6 +26,7 @@ from core.nieo_mode_registry import (
     copy_route_points_1_to_9,
     find_route_archives_for_map,
 )
+from core.mode_naming import normalize_route_hint
 from core.utils import window_manager
 from core.wild_mode_registry import (
     build_manifest,
@@ -299,6 +300,24 @@ def _run_map_recorder_11(route_hint: str, map_b: int) -> bool:
     return True
 
 
+def _prompt_skip_route_points(route_hint: str) -> Tuple[str, ...]:
+    raw = _prompt(
+        "禁用刷新点",
+        f"模式 {route_hint} 不参与扫描的区域编号（1-9，多个用逗号分隔；可留空）：",
+    ) or ""
+    values = []
+    for part in raw.replace("，", ",").split(","):
+        try:
+            value = int(part.strip())
+        except ValueError:
+            continue
+        if 1 <= value <= 9 and str(value) not in values:
+            values.append(str(value))
+    result = tuple(values)
+    print(f"ℹ 模式 {route_hint} 禁用刷新点：{result or '无'}")
+    return result
+
+
 def main() -> None:
     _configure_console_utf8()
     print("=== NieoPilot 稀有精灵模式建立器 ===\n")
@@ -307,7 +326,10 @@ def main() -> None:
     if not route_hint or not route_hint.strip():
         print("已取消。")
         return
-    route_hint = route_hint.strip()
+    route_hint = normalize_route_hint(route_hint)
+    if not route_hint:
+        print("❌ 模式名称不能只有 to")
+        return
 
     target_raw = _prompt("目标精灵 ID", "目标精灵 ID（多个用逗号分隔，如 123 或 102,143）：")
     if not target_raw:
@@ -348,6 +370,7 @@ def main() -> None:
             return
 
     import_from = _setup_map_b_points(route_hint, map_b)
+    skip_route_points = _prompt_skip_route_points(route_hint)
 
     manifest = build_manifest(
         route_hint=route_hint,
@@ -357,6 +380,7 @@ def main() -> None:
         target_mp3_ids=target_pets,
         delete_swf_ids=delete_swf,
         import_from=import_from,
+        skip_route_points=skip_route_points,
     )
     path = save_manifest(PROJECT_ROOT, manifest)
     print(f"\n✅ 模式 manifest 已保存: {path}")

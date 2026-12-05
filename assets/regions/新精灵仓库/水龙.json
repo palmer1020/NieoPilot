@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.水龙",
+    "category": "新精灵仓库",
+    "name": "水龙",
+    "shape": "polygon",
+    "points": [
+        [
+            159,
+            294
+        ],
+        [
+            161,
+            294
+        ],
+        [
+            161,
+            296
+        ],
+        [
+            159,
+            296
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:50:00",
+        "desc": "type alias grid position=6"
+    }
+}

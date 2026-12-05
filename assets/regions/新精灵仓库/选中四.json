@@ -1,0 +1,31 @@
+{
+    "key": "新精灵仓库.选中四",
+    "category": "新精灵仓库",
+    "name": "选中四",
+    "shape": "polygon",
+    "points": [
+        [
+            604,
+            203
+        ],
+        [
+            606,
+            203
+        ],
+        [
+            606,
+            205
+        ],
+        [
+            604,
+            205
+        ]
+    ],
+    "click": {
+        "random": true
+    },
+    "meta": {
+        "created_at": "2026-09-10 11:55:00",
+        "desc": "selection probe row=1"
+    }
+}

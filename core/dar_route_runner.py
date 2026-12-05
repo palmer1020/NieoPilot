@@ -341,6 +341,8 @@ class WildCaptureProfile:
     to_script: Optional[str] = None
     map_zero_id: Optional[int] = None
     map_entry_stem: Optional[str] = None
+    # 自定义模式中不参与扫描的刷新点编号，例如 ("1", "9")。
+    skip_route_points: Tuple[str, ...] = ()
 
 
 DEFAULT_PROFILE_MANTIS = WildCaptureProfile(
@@ -508,7 +510,7 @@ class DarRouteRunner:
     SELECT_PET_FOUR_TIMEOUT_S = 20.0
     SELECT_PET_FOUR_CHECK_DELAY_S = 0.45
     SELECT_PET_FOUR_CLICK_INTERVAL_S = 0.12
-    SELECT_PET_GENERIC_TIMEOUT_S = 3.0
+    SELECT_PET_GENERIC_TIMEOUT_S = 8.0
     SELECT_PET_GENERIC_CHECK_DELAY_S = 0.2
     SELECT_PET_GENERIC_CLICK_INTERVAL_S = 0.1
     PUTBACK_HP_VERIFY_TIMEOUT_S = 12.0
@@ -671,7 +673,7 @@ class DarRouteRunner:
         self._swf_union_filled: bool = False
         self._wild_swf_synced_key: Optional[str] = None
         self._rotation_swf_synced_mode: Optional[str] = None
-        # 捕捉胶囊：默认仅高级；Dashboard 浠嶅彲鏀逛负寰幆/浠呰秴绾?浠呯壒绾?
+        # 捕捉胶囊：默认仅高级；Dashboard 可改为循环或仅中级/高级/超级/特级。
         self._non_mantis_capsule_tier: str = "high"
         # Pick 精灵模式 / 鎶楀噺鍛斤紙鐢?Dashboard 浠诲姟瀛楀吀娉ㄥ叆锛?
         self._pick_pet_mode: bool = True  # 全模式默认 Pick（波克尔/艾菲德斯/机塔）；不再提供关闭
@@ -715,6 +717,8 @@ class DarRouteRunner:
         self._post_recover_skill4_uses: int = 0
         self._current_battle_skill3_uses: int = 0
         self._current_battle_skill4_uses: int = 0
+        self._nieo_skill4_defeat_mode_active: bool = False
+        self._nieo_resource_defeat_mode_active: bool = False
         self._last_battle_primary_slot_cn: Optional[str] = None
         self._last_battle_primary_pet_type: Optional[str] = None
 
@@ -1036,6 +1040,31 @@ class DarRouteRunner:
         except Exception:
             return False
 
+    def _check_login_probe_target_blue(self, reg: Region) -> bool:
+        """Return whether the refresh login probe is the configured blue."""
+        try:
+            gx1, gy1, gx2, gy2 = reg.outer_bbox()
+            img = window_manager.grab_game_bbox(gx1, gy1, gx2, gy2)
+            if img is None:
+                return False
+
+            pixels = list(img.convert("RGB").getdata())
+            if not pixels:
+                return False
+
+            target_rgb = (47, 167, 238)
+            tolerance = 5
+            blue_count = sum(
+                1
+                for r, g, b in pixels
+                if abs(r - target_rgb[0]) <= tolerance
+                and abs(g - target_rgb[1]) <= tolerance
+                and abs(b - target_rgb[2]) <= tolerance
+            )
+            return blue_count / len(pixels) >= 0.8
+        except Exception:
+            return False
+
     def _check_fear_probe_pure_red(self, use_foreground: bool) -> bool:
         """Return whether the enemy fear probe is red."""
         if not self._unified_framework:
@@ -1225,6 +1254,8 @@ class DarRouteRunner:
             self._skip_nie_77 = bool(skip_nie_77)
             self._nieo_single_map_escape = bool(nieo_single_map_escape)
             self._nieo_test_force_switch_target_pet_type = None
+            self._nieo_skill4_defeat_mode_active = bool(nieo_resource_defeat)
+            self._nieo_resource_defeat_mode_active = bool(nieo_resource_defeat)
             if self._nieo_test_force_switch:
                 self._emit(
                     "🧪 [尼奥测试模式] 已启用强制切换测试",
@@ -2071,6 +2102,7 @@ class DarRouteRunner:
 
                     # 关键ID闆嗗悎
                     KEY_TARGET_IDS = {77, 310, 416}  # 77尼尔、310闪光尼尔、416尼奥（108已禁用）
+                    NEO_SKILL4_DEFEAT_IDS = {10, 16}  # 尼奥四技能模式：10/16改为击败
 
                     # 妫€鏌ユ槸鍚︽湁关键ID
                     found_key_ids = unique_ids & KEY_TARGET_IDS
@@ -2111,6 +2143,13 @@ class DarRouteRunner:
                             self._emit(f"[battle-type] Nie family {nie_id}; run family strategy", "SYSTEM")
                             battle_type = "nie_family"
                             self._last_nie_family_id = nie_id
+                    elif nieo_resource_defeat and unique_ids & NEO_SKILL4_DEFEAT_IDS:
+                        self._nieo_skill4_defeat_mode_active = True
+                        self._emit(
+                            f"🏆 [尼奥四技能] 检测到目标精灵 {sorted(unique_ids & NEO_SKILL4_DEFEAT_IDS)}，执行技能四击败",
+                            "SYSTEM",
+                        )
+                        battle_type = "resource_defeat"
                     elif (rare_id := self._nieo_map_rare_capture_hit(current_map_id, unique_ids)):
                         self._emit(
                             f"[battle-type] map{current_map_id} rare target {rare_id}; run rare capture",
@@ -2288,6 +2327,14 @@ class DarRouteRunner:
                                 self._csv_log_battle("defeat", sorted(unique_ids))
                                 label = "尼奥单图超时战胜" if is_timeout_defeat else "尼奥资源版"
                                 self._emit(f"[{label}] 技能四击败完成，当前战斗数={self._battle_count}", "SUCCESS")
+                                if is_resource_defeat:
+                                    self._record_skill_defeat_and_maybe_recover(
+                                        "skill4",
+                                        use_foreground,
+                                        stop_event,
+                                        log_tag="尼奥资源版",
+                                        uses=1,
+                                    )
                             else:
                                 nieo_stats["普通逃跑"] += 1
                                 self._csv_log_battle("escape", [])
@@ -4285,6 +4332,21 @@ class DarRouteRunner:
 
                 # 4) 瑙ｆ瀽璺嚎鐐?& A/B锛堥棯鍏夌毊鐨壒娈婃祦绋嬩篃闇€瑕佽В鏋愯矾绾跨偣锛?
                 route_points, reg_a, reg_b = self._resolve_route_regions(profile.route_hint)
+                skip_suffixes = {
+                    str(x).strip()
+                    for x in (getattr(profile, "skip_route_points", ()) or ())
+                    if str(x).strip()
+                }
+                if skip_suffixes:
+                    route_points = [
+                        (key, reg)
+                        for key, reg in route_points
+                        if key.rsplit(".", 1)[-1] not in skip_suffixes
+                    ]
+                    self._emit(
+                        f"[路线] 禁用刷新点：{sorted(skip_suffixes)}，剩余扫描点={len(route_points)}",
+                        "INFO",
+                    )
 
                 # 5) 鉁?妫€娴嬫槸鍚﹀埌杈続鎴朆鐐癸紙鏍囧畾A点，点击A点，2绉掓娴嬶紱濡傛灉鏈埌杈撅紝鏍囧畾B点，点击B点）
                 reached_point = self._wait_until_reached_ab_point(reg_a, reg_b, use_foreground, stop_event)
@@ -4342,8 +4404,23 @@ class DarRouteRunner:
 
                 # 4) 瑙ｆ瀽璺嚎鐐?& A/B锛堢溂鐞冪壒娈婃祦绋嬩篃闇€瑕佽В鏋愯矾绾跨偣锛?
                 route_points, reg_a, reg_b = self._resolve_route_regions(profile.route_hint)
+                skip_suffixes = {
+                    str(x).strip()
+                    for x in (getattr(profile, "skip_route_points", ()) or ())
+                    if str(x).strip()
+                }
+                if skip_suffixes:
+                    route_points = [
+                        (key, reg)
+                        for key, reg in route_points
+                        if key.rsplit(".", 1)[-1] not in skip_suffixes
+                    ]
+                    self._emit(
+                        f"[路线] 禁用刷新点：{sorted(skip_suffixes)}，剩余扫描点={len(route_points)}",
+                        "INFO",
+                    )
 
-                # 5) 鉁?妫€娴嬫槸鍚﹀埌杈続鎴朆鐐癸紙鏍囧畾A点，点击A点，2绉掓娴嬶紱濡傛灉鏈埌杈撅紝鏍囧畾B点，点击B点）
+                # 5) 鉁?妫€娴嬫槸鍚﹀埌杈続鎴朆鐐癸紙鏍囧畾A点，点击A点，2秒检测；如果没到输入，标定B点，点击B点）
                 reached_point = self._wait_until_reached_ab_point(reg_a, reg_b, use_foreground, stop_event)
             else:
                 # 鏅€氭祦绋嬨€?
@@ -4357,11 +4434,8 @@ class DarRouteRunner:
                         "SYSTEM",
                     )
                 else:
-                    mantis_dar11 = (
-                        int(getattr(profile, "target_pet_id", 0) or 0) == MANTIS_PET_ID
-                        and int(getattr(profile, "map_swf_id", 0) or 0) == 11
-                        and str(getattr(profile, "route_hint", "") or "").strip() == '达尔'
-                    )
+                    mantis_entry_ready = False
+                    mantis_dar11 = self._is_mantis_dar_map11_profile(profile)
                     if self._is_wusuo_profile(profile):
                         self._emit("[wusuo] recover pet one then enter map 326/327", "SYSTEM")
                         if not self._recover_pets(
@@ -4392,10 +4466,22 @@ class DarRouteRunner:
                             )
                             return
                     elif mantis_dar11:
-                        self._emit("[螳螂] 执行 to螳螂 后进入地图11", "SYSTEM")
-                        if hasattr(self.bot, "daily_runner"):
-                            self.bot.daily_runner.run_single_script("to螳螂", bg_mode=(not use_foreground))
-                        self._sleep_abortable(stop_event, 2.0)
+                        self._emit("[螳螂] 执行 to螳螂 后经 map10→map11 进入资源图", "SYSTEM")
+                        if not hasattr(self.bot, "daily_runner"):
+                            self._emit("[螳螂] 缺少 daily_runner，无法执行 to螳螂", "ERROR")
+                            return
+                        if not self.bot.daily_runner.run_single_script(
+                            "to螳螂", bg_mode=(not use_foreground)
+                        ):
+                            self._emit("[螳螂] to螳螂 脚本执行失败", "WARN")
+                            return
+                        if not self._complete_mantis_map11_entry_after_to(
+                            use_foreground,
+                            stop_event,
+                            log_tag="螳螂普通进图",
+                        ):
+                            return
+                        mantis_entry_ready = True
                     else:
                         self._emit("进图前恢复精灵", "SYSTEM")
                         if not self._recover_pets(
@@ -4405,7 +4491,7 @@ class DarRouteRunner:
                             profile=profile,
                         ):
                             return
-                    if not self._is_wusuo_profile(profile):
+                    if not self._is_wusuo_profile(profile) and not mantis_entry_ready:
                         stem = _map_entry_script_stem(int(profile.map_swf_id), profile=profile)
                         self._emit(f"执行进图脚本：map/{stem}.json，目标地图={profile.map_swf_id}", "SYSTEM")
                         if not self._execute_map_entry_script(
@@ -4426,6 +4512,21 @@ class DarRouteRunner:
 
                 # 4) 瑙ｆ瀽璺嚎鐐?& A/B
                 route_points, reg_a, reg_b = self._resolve_route_regions(profile.route_hint)
+                skip_suffixes = {
+                    str(x).strip()
+                    for x in (getattr(profile, "skip_route_points", ()) or ())
+                    if str(x).strip()
+                }
+                if skip_suffixes:
+                    route_points = [
+                        (key, reg)
+                        for key, reg in route_points
+                        if key.rsplit(".", 1)[-1] not in skip_suffixes
+                    ]
+                    self._emit(
+                        f"[路线] 禁用刷新点：{sorted(skip_suffixes)}，剩余扫描点={len(route_points)}",
+                        "INFO",
+                    )
 
                 # 5) 鉁?妫€娴嬫槸鍚﹀埌杈続鎴朆鐐癸紙鏍囧畾A点，点击A点，2绉掓娴嬶紱濡傛灉鏈埌杈撅紝鏍囧畾B点，点击B点）
                 if self._is_wusuo_profile(profile):
@@ -5888,6 +5989,32 @@ class DarRouteRunner:
         self._rotation_swf_synced_mode = raw
         return True
 
+    def _restore_rotation_swf_after_daily_maintenance(self, reason: str) -> bool:
+        """Immediately restore the active rotation SWF after a daily writes Pet SWFs.
+
+        Do not defer this to the next outer-loop iteration: a reconnect or
+        child-mode handoff may otherwise see the old calendar cache and enter
+        the target mode with daily SWFs still active.
+        """
+        target_mode, _next_switch = self._detect_rotation_mode(quiet=True)
+        self.invalidate_rotation_swf_sync_state(f"{reason}完成")
+        if not self._sync_swf_for_rotation_segment(
+            target_mode,
+            log_tag=f"{reason}后恢复轮换SWF",
+            force=True,
+            runtime_subset=True,
+        ):
+            self._emit(
+                f"❌ [{reason}] 日常完成后恢复当前轮换SWF失败",
+                "ERROR",
+            )
+            return False
+        self._emit(
+            f"✅ [{reason}] 日常完成后已恢复当前轮换SWF：{target_mode}",
+            "SUCCESS",
+        )
+        return True
+
     def _resolve_rotation_rare_profile(self, slot: str) -> WildCaptureProfile:
         root = getattr(self.bot, "project_root", None) or os.path.dirname(
             os.path.dirname(os.path.abspath(__file__))
@@ -7155,6 +7282,8 @@ class DarRouteRunner:
         self._emit(f"[skill-recover-counter] {reason}; skill3/skill4 counters reset", "INFO")
 
     def _configured_nieo_skill_recovery_thresholds(self) -> Tuple[int, int]:
+        if bool(getattr(self, "_nieo_skill4_defeat_mode_active", False)):
+            return 10, 30
         profile = getattr(self, "_configured_nieo_profile", None)
         skill3_threshold = max(
             1, int(getattr(profile, "skill3_recovery_uses", 10) or 10)
@@ -7198,11 +7327,21 @@ class DarRouteRunner:
             "INFO",
         )
         profile = getattr(self, "_configured_nieo_profile", None)
-        sequential = bool(
-            profile is not None
-            and getattr(profile, "sequential_skill_recovery", False)
+        resource_defeat_mode = bool(
+            getattr(self, "_nieo_resource_defeat_mode_active", False)
         )
-        if sequential:
+        sequential = bool(
+            getattr(self, "_nieo_skill4_defeat_mode_active", False)
+            or (
+                profile is not None
+                and getattr(profile, "sequential_skill_recovery", False)
+            )
+        )
+        if resource_defeat_mode:
+            if s4 < skill4_threshold:
+                return False
+            reason = f"技能四达到 {skill4_threshold} 次"
+        elif sequential:
             if s4 < skill4_threshold or s3 < skill3_threshold:
                 return False
             reason = (
@@ -7238,13 +7377,16 @@ class DarRouteRunner:
             self._reset_skill_recovery_counters(f"deferred-{reason}")
             return True
         self._emit(f"[{log_tag}] {reason}; recover primary/cyan/purple", "SYSTEM")
-        return self._recover_pick_party_from_closed_bag(
+        recovered = self._recover_pick_party_from_closed_bag(
             use_foreground,
             stop_event,
             f"{log_tag}-{reason}",
             include_primary=False,
             set_follow_primary=True,
         )
+        if recovered:
+            self._reset_skill_recovery_counters(f"recovered-{reason}")
+        return recovered
 
     def _recover_pick_party_from_closed_bag(
         self,
@@ -8182,6 +8324,16 @@ class DarRouteRunner:
         except Exception:
             return False
 
+    @staticmethod
+    def _is_mantis_dar_map11_profile(profile: Optional[WildCaptureProfile]) -> bool:
+        """Return whether a resolved profile needs the mantis map10→map11 tail."""
+        return bool(
+            profile is not None
+            and int(getattr(profile, "target_pet_id", 0) or 0) == MANTIS_PET_ID
+            and int(getattr(profile, "map_swf_id", 0) or 0) == 11
+            and str(getattr(profile, "route_hint", "") or "").strip() == "达尔"
+        )
+
     def _wait_for_map_ready(self, profile: WildCaptureProfile, stop_event: threading.Event) -> bool:
         """Wait until the target map is ready."""
         if stop_event.is_set() or getattr(self.bot, "stop_current", False):
@@ -8396,6 +8548,143 @@ class DarRouteRunner:
                 self._emit(f"⚠️ [{log_tag}] 等待 map{target_map_id} 异常：{exc}", "DEBUG")
             time.sleep(0.05)
         self._emit(f"⚠️ [{log_tag}] 向下等待 map{target_map_id} 超时", "WARN")
+        return False
+
+    def _wait_powder_to_white_probe_ready(
+        self,
+        stop_event: threading.Event,
+        *,
+        timeout_s: float = 8.0,
+        log_tag: str = "粉粉·怀特星",
+    ) -> bool:
+        """粉粉专用：确认尼奥白色探针稳定接近怀特星目标色。"""
+        from core.utils import mean_rgb_for_region_key
+
+        target = (249, 243, 202)
+        max_distance = 30.0
+        stable_required = 3
+        deadline = time.time() + float(timeout_s)
+        stable_count = 0
+        last_rgb = None
+        self._emit(
+            f"[{log_tag}] 扫描尼奥白色探针，目标 RGB≈{target}，要求连续稳定 {stable_required} 次",
+            "SYSTEM",
+        )
+        while time.time() < deadline:
+            if stop_event.is_set() or getattr(self.bot, "stop_current", False):
+                return False
+            rgb = mean_rgb_for_region_key(self.regions, "尼奥一.白色探针")
+            if rgb is not None:
+                distance = sum((float(rgb[i]) - target[i]) ** 2 for i in range(3)) ** 0.5
+                if distance <= max_distance:
+                    stable_count += 1
+                else:
+                    stable_count = 0
+                if stable_count >= stable_required:
+                    self._emit(
+                        f"[{log_tag}] 白色探针通过：RGB={tuple(int(x) for x in rgb)}，距离={distance:.1f}",
+                        "SUCCESS",
+                    )
+                    return True
+                if rgb != last_rgb:
+                    self._emit(
+                        f"[{log_tag}] 白色探针未通过：RGB={tuple(int(x) for x in rgb)}，距离={distance:.1f}",
+                        "DEBUG",
+                    )
+                    last_rgb = rgb
+            time.sleep(0.05)
+        self._emit(
+            f"[{log_tag}] 白色探针不稳定或未接近目标色 {target}，请求重连",
+            "WARN",
+        )
+        return False
+
+    def _run_powder_post_to_route(
+        self,
+        stop_event: threading.Event,
+        use_foreground: bool,
+        *,
+        start_cursor: int,
+    ) -> bool:
+        """粉粉 to 脚本后向上扫描 map484，再向后等待后续入口地图。"""
+        self._sleep_abortable(stop_event, 0.5)
+        if not self._wait_powder_to_white_probe_ready(stop_event):
+            self._request_mode_restart(stop_event, "粉粉·怀特星白色探针未就绪")
+            return False
+
+        if not self._scan_map_id_upward_after_to(
+            484,
+            start_cursor,
+            stop_event,
+            timeout_s=12.0,
+            log_tag="粉粉·to脚本后向上扫描map484",
+        ):
+            self._request_mode_restart(stop_event, "粉粉·map484门控失败")
+            return False
+
+        map478_cursor = kernel_cursor()
+        if not self._execute_map_entry_script_by_stem("484to478", use_foreground, stop_event):
+            self._request_mode_restart(stop_event, "粉粉·484to478入口失败")
+            return False
+        if not self._wait_for_map_id_and_newnpc(
+            478,
+            stop_event,
+            timeout_s=20.0,
+            log_tag="粉粉·map478",
+            start_cursor=map478_cursor,
+        ):
+            self._request_mode_restart(stop_event, "粉粉·map478门控失败")
+            return False
+
+        map479_cursor = kernel_cursor()
+        if not self._execute_map_entry_script_by_stem("478to479", use_foreground, stop_event):
+            self._request_mode_restart(stop_event, "粉粉·478to479入口失败")
+            return False
+        if not self._wait_for_map_id_and_newnpc(
+            479,
+            stop_event,
+            timeout_s=20.0,
+            log_tag="粉粉·map479",
+            start_cursor=map479_cursor,
+        ):
+            self._request_mode_restart(stop_event, "粉粉·map479门控失败")
+            return False
+
+        self._emit("[粉粉] 已到达原模式建立器记录的地图0：map479", "SUCCESS")
+        return True
+
+    def _scan_map_id_upward_after_to(
+        self,
+        map_id: int,
+        start_cursor: int,
+        stop_event: threading.Event,
+        *,
+        timeout_s: float,
+        log_tag: str,
+    ) -> bool:
+        """在 to 脚本后的已有日志中从最新向最旧扫描目标地图。"""
+        from core.logger import fetch_kernel_since, kernel_cursor
+
+        target = int(map_id)
+        deadline = time.time() + float(timeout_s)
+        while time.time() < deadline:
+            if stop_event.is_set() or getattr(self.bot, "stop_current", False):
+                return False
+            try:
+                rows = fetch_kernel_since(int(start_cursor), return_rows=True)
+                if not isinstance(rows, list):
+                    rows = []
+                for seq, _ts, line in reversed(rows):
+                    if first_map_id_in_line(str(line)) == target:
+                        self._emit(
+                            f"✅ [{log_tag}] 从最新向最旧扫描到 map{target}，seq={int(seq)}",
+                            "SUCCESS",
+                        )
+                        return True
+            except Exception as exc:
+                self._emit(f"⚠️ [{log_tag}] 扫描异常：{exc}", "DEBUG")
+            time.sleep(0.05)
+        self._emit(f"⚠️ [{log_tag}] 未扫描到 map{target}", "WARN")
         return False
 
     def _anchored_map_gate_after_to(
@@ -8766,6 +9055,8 @@ class DarRouteRunner:
         if not prefix:
             return []
         variants = [prefix]
+        if not prefix.lower().startswith("to"):
+            variants.append("to" + prefix)
         if prefix.endswith('地图'):
             variants.append(prefix.replace('地图', ""))
         else:
@@ -9675,6 +9966,18 @@ class DarRouteRunner:
         # 鉁?杩斿洖到达鐨勭偣锛岀敤浜庤缃笅涓€娆¤蛋浣嶇殑鍙嶅悜鐐?
         return reached_point
 
+    def _reset_rare_battle_transient_state(self) -> None:
+        """Clear state that must never carry over from one rare battle to the next."""
+        self._last_skill1_round_rare = None
+        self._skill1_count_rare = 0
+        self._next_round_use_skill1_rare = False
+        self._skill1_cycle_phase = None
+        self._rare_capture_phase = "purple"
+        self._rare_cyan_skill2_left = 0
+        self._rare_cyan_skill1_count = 0
+        self._pickmode_battle_on_jita = False
+        self._rare_switch_failed_capsule_only = False
+
     def _handle_battle_trigger(
         self,
         tx: float, ty: float,
@@ -9696,6 +9999,9 @@ class DarRouteRunner:
         nie_family_id = None
         self._wusuo_current_battle_is_312 = False
         self._reset_current_battle_skill_use_counters()
+        # Stage 2 executes round one before Stage 3 starts.  Reset here so a
+        # prior switch failure cannot force a later battle into capsule-only mode.
+        self._reset_rare_battle_transient_state()
 
         # 鉁?螳螂模式锛氫粎鏁屾柟鍚噹鎬?122锛堝鎵嬭灣铻傦級鏃剁涓€鍥炲悎鏃犳晫锛涘叾浣欒蛋鎶€鑳戒竴鍗曟。鑳跺泭锛堢敱 _non_mantis_capsule_tier 椹卞姩锛?
         invincible_first_round = False
@@ -9904,6 +10210,7 @@ class DarRouteRunner:
                             self._emit(f"✅ [敌方信息] 最终结果：等级={level}，体力={hp}", "SUCCESS")
                         elif status == "timeout":
                             self._emit("[敌方信息] 监控超时", "WARN")
+                            self._request_mode_restart(stop_event, "双塔敌方信息监控超时")
                         elif status == "ocr_failed":
                             self._emit("[敌方信息] OCR失败", "WARN")
                         else:
@@ -9947,6 +10254,7 @@ class DarRouteRunner:
                             self._emit(f"✅ [敌方信息] 最终结果：等级={level}，体力={hp}", "SUCCESS")
                         elif status == "timeout":
                             self._emit("[敌方信息] 监控超时", "WARN")
+                            self._request_mode_restart(stop_event, "嘟咕噜敌方信息监控超时")
                         elif status == "ocr_failed":
                             self._emit("[敌方信息] OCR失败", "WARN")
                         else:
@@ -10119,25 +10427,26 @@ class DarRouteRunner:
                 if not in_battle:
                     # 纭疄娌℃湁杩涘叆鎴樻枟锛岃烦杩囨湰娆″鎴?
                     self._emit("未入战，返回A点并跳过本次尝试", "WARN")
-                self._click_region(reg_a, use_foreground)
-                self._current_pos = self._region_center(reg_a)
-                self._last_anchor = "A"
-                self._sleep_abortable(stop_event, 1.0)
+                    self._click_region(reg_a, use_foreground)
+                    self._current_pos = self._region_center(reg_a)
+                    self._last_anchor = "A"
+                    self._sleep_abortable(stop_event, 1.0)
                 # 鉁?閲嶆柊鏍囧畾鎵€鏈?涓偣（与鍒濆鏍囧畾淇濇寔涓€鑷达級
-                map_id = getattr(profile, 'map_swf_id', None)
-                self._emit("跳过本场后重新校准基线", "SYSTEM")
-                baseline_start_time = time.time()
-                self._recalibrate_all_robust(route_points, stop_event, map_id=map_id)
-                baseline_duration = time.time() - baseline_start_time
+                    map_id = getattr(profile, 'map_swf_id', None)
+                    self._emit("跳过本场后重新校准基线", "SYSTEM")
+                    baseline_start_time = time.time()
+                    self._recalibrate_all_robust(route_points, stop_event, map_id=map_id)
+                    baseline_duration = time.time() - baseline_start_time
 
                 # 鉁?等待至少5秒确保基线稳定（与初始标定一致）
-                min_wait_after_baseline = 5.0
-                if baseline_duration < min_wait_after_baseline:
-                    wait_time = min_wait_after_baseline - baseline_duration
-                    self._emit(f"wait {wait_time:.1f}s before continuing after recalibration", "INFO")
-                    self._sleep_abortable(stop_event, wait_time)
-                    return "skipped"  # 纭疄澶辫触锛岃烦杩囨湰娆″鎴?
-                else:
+                    min_wait_after_baseline = 5.0
+                    if baseline_duration < min_wait_after_baseline:
+                        wait_time = min_wait_after_baseline - baseline_duration
+                        self._emit(f"wait {wait_time:.1f}s before continuing after recalibration", "INFO")
+                        self._sleep_abortable(stop_event, wait_time)
+                    return "skipped"
+
+                if in_battle:
                     # 宸茬粡杩涘叆鎴樻枟锛岀户缁墽琛屾垬鏂楅€昏緫
                     self._emit("PetItem 超时但已确认入战，继续战斗流程", "SUCCESS")
                     # 鏍囪杩涘叆鎴樻枟锛岀户缁墽琛屽悗缁垬鏂楅€昏緫
@@ -10671,16 +10980,8 @@ class DarRouteRunner:
                             return "switch"
 
                         if round_idx == 1:
-                            # Reset rare battle state on round one.
-                            self._last_skill1_round_rare = None
-                            self._skill1_count_rare = 0
-                            self._next_round_use_skill1_rare = False
-                            self._skill1_cycle_phase = None
-                            self._rare_capture_phase = "purple"
-                            self._rare_cyan_skill2_left = 0
-                            self._rare_cyan_skill1_count = 0
-                            self._pickmode_battle_on_jita = False
-                            self._rare_switch_failed_capsule_only = False
+                            # Keep this for alternate callers that execute round one in Stage 3.
+                            self._reset_rare_battle_transient_state()
 
                             if invincible_first_round:
                                 return "capsule"  # 绗竴鍥炲悎使用涓骇鑳跺泭
@@ -11625,7 +11926,9 @@ class DarRouteRunner:
         if rgb is None:
             return None
         r, g, b = rgb
-        if r >= 210 and g >= 95 and g <= 190 and b <= 90:
+        # 槽位右侧受头像阴影影响时，橙色均值会降到约 (187,117,20)。
+        # 保留红/绿主导约束，放宽亮度下限，避免正常的第六格被判为未知。
+        if r >= 175 and 80 <= g <= 190 and b <= 90 and (r - g) >= 50 and (g - b) >= 40:
             return "orange"
         # 新显示器实测高亮青色可到 (195,241,254)；红通道放宽至
         # 205，仍会排除接近白色的槽位，并由4橙/1青/1紫和连续稳定扫描兜底。
@@ -13258,6 +13561,9 @@ class DarRouteRunner:
                 return None
             mean_rgb = np.round(arr.mean(axis=(0, 1))).astype(int)
             r, g, b = int(mean_rgb[0]), int(mean_rgb[1]), int(mean_rgb[2])
+            center_rgb = tuple(int(value) for value in arr[arr.shape[0] // 2, arr.shape[1] // 2])
+            min_rgb = tuple(int(value) for value in arr.reshape(-1, 3).min(axis=0))
+            max_rgb = tuple(int(value) for value in arr.reshape(-1, 3).max(axis=0))
             if verbose:
                 self._emit(f"[选中-{pet_position}] RGB=({r},{g},{b})", "DEBUG")
 
@@ -13277,6 +13583,18 @@ class DarRouteRunner:
                 r >= 100
                 and g >= 100
                 and b <= min(r, g) * 0.95
+            )
+            debug_result = (
+                "selected-yellow/white" if is_white_selected or is_yellow_selected
+                else "unselected-blue" if blue_score > 0.45 or (b >= 120 and b > r and b > g)
+                else "unknown"
+            )
+            self._emit(
+                f"[选中-{pet_position}] RGB诊断：mean=({r},{g},{b})，"
+                f"center={center_rgb}，min={min_rgb}，max={max_rgb}，"
+                f"yellow_score={yellow_score:.3f}，blue_score={blue_score:.3f}，"
+                f"判定={debug_result}",
+                "DEBUG",
             )
             if is_white_selected or is_yellow_selected:
                 self._emit(f"[选中-{pet_position}] 已选中 RGB=({r},{g},{b})", "SUCCESS")
@@ -13371,7 +13689,7 @@ class DarRouteRunner:
         *,
         timeout_s: Optional[float] = None,
     ) -> bool:
-        """Click a pet slot until selected, allowing at least three seconds by default."""
+        """Click a pet slot until selected, allowing at least eight seconds by default."""
         pet_key = f"精灵背包.精灵{pet_position}"
         pet_btn_key = f"精灵背包.精灵{pet_position}按钮"
         timeout_s = max(
@@ -13598,6 +13916,29 @@ class DarRouteRunner:
         if require_seen:
             self._emit(f"[{log_tag}] {timeout_s:.0f}s内未检测到必需的1AND1", "WARN")
             return False
+        return True
+
+    def _click_base_middle_right_after_1and1(
+        self,
+        use_foreground: bool,
+        stop_event: threading.Event,
+        *,
+        log_tag: str,
+    ) -> bool:
+        """在基地门控的 1AND1 收尾后统一点击基地中间和右侧。"""
+        if stop_event.is_set() or getattr(self.bot, "stop_current", False):
+            return False
+        self._emit(f"[{log_tag}] 1AND1收尾后点击基地中间 → 右侧", "INFO")
+        for region_key, label in (("刷新.基地", "基地中间"), ("刷新.基地右侧", "基地右侧")):
+            try:
+                self._click_region(region_key, use_foreground)
+            except KeyError:
+                self._emit(f"[{log_tag}] 缺少区域：{region_key}", "ERROR")
+                return False
+            self._emit(f"[{log_tag}] 已点击{label}", "INFO")
+            self._sleep_abortable(stop_event, 0.3, tick=0.05)
+            if stop_event.is_set() or getattr(self.bot, "stop_current", False):
+                return False
         return True
 
     @staticmethod
@@ -13898,7 +14239,7 @@ class DarRouteRunner:
         t = str(tier or "").lower().strip()
         if t in ("cycle", "default", "super_super_special"):
             self._non_mantis_capsule_tier = "cycle"
-        elif t in ("super", "high", "special"):
+        elif t in ("mid", "super", "high", "special"):
             self._non_mantis_capsule_tier = t
         else:
             self._non_mantis_capsule_tier = "high"
@@ -13972,7 +14313,7 @@ class DarRouteRunner:
     def _capsule_cycle_tiers_for_current_battle(self) -> Optional[Tuple[str, ...]]:
         """Return the capsule cycle tiers for the current battle."""
         t = getattr(self, "_non_mantis_capsule_tier", "high")
-        if t in ("super", "high", "special"):
+        if t in ("mid", "super", "high", "special"):
             return (t,)
         return DEFAULT_CAPSULE_CYCLE_TIERS
 
@@ -13980,7 +14321,7 @@ class DarRouteRunner:
         """Return the highest configured capsule tier as a single-tier override."""
         if not tiers:
             return tiers
-        rank = {"high": 1, "super": 2, "special": 3}
+        rank = {"mid": 0, "high": 1, "super": 2, "special": 3}
         valid = [str(t).lower().strip() for t in tiers if str(t).lower().strip() in rank]
         if not valid:
             return tiers
@@ -14012,6 +14353,8 @@ class DarRouteRunner:
             return ("mantis_legacy", ",".join(t))
         if t == DEFAULT_CAPSULE_CYCLE_TIERS:
             return ("default_super_special", ",".join(t))
+        if t == ("mid",):
+            return ("mid_only", "mid")
         if t == ("special",):
             return ("special_only", "special")
         if t == ("super",):
@@ -14106,6 +14449,15 @@ class DarRouteRunner:
         retry_limit = 20
         retry_gap_s = 180.0
         if self._hourly_daily_maintenance_retry_count >= retry_limit:
+            if not self._restore_rotation_swf_after_daily_maintenance(
+                "整点完整日常链重试结束"
+            ):
+                self._emit(
+                    "❌ [整点全链路检测-轮换外层] 重试结束后恢复轮换SWF失败；"
+                    "继续停留在轮换外层，禁止进入目标模式",
+                    "ERROR",
+                )
+                return False
             self._emit(
                 f"⚠️ [整点全链路检测-轮换外层] 已达到 {retry_limit} 次重试上限；"
                 "结束本小时待办，下一轮从外层重新进入当前目标模式",
@@ -14134,6 +14486,10 @@ class DarRouteRunner:
             f"🕐 [整点全链路检测-轮换外层] 旧子模式已退出，开始执行 {hour_key} 完整日常链",
             "SYSTEM",
         )
+        # 日常检查链中的任意前置都可能改写 Pet254。必须先废弃轮换
+        # 缓存，这样异常、超时或新增的提前返回都不可能沿用旧的
+        # “已同步”标记进入目标模式。
+        self.invalidate_rotation_swf_sync_state("整点完整日常链开始")
         try:
             ok = bool(
                 runner(
@@ -14160,7 +14516,6 @@ class DarRouteRunner:
                 or []
             )
 
-        self.invalidate_rotation_swf_sync_state("整点完整日常链")
         task_stop_event = getattr(self.bot, "_stop_event", None)
         restart_reason = None
         if isinstance(task_stop_event, threading.Event):
@@ -14175,6 +14530,7 @@ class DarRouteRunner:
             )
 
         if (not ok) or failed_labels:
+            self.invalidate_rotation_swf_sync_state("整点完整日常链未完成")
             self._hourly_daily_maintenance_retry_count += 1
             self._hourly_daily_maintenance_retry_not_before = (
                 time.monotonic() + retry_gap_s
@@ -14192,6 +14548,16 @@ class DarRouteRunner:
         handled = bool(
             getattr(self.bot, "_rotation_full_chain_scan_handled", False)
         )
+        # 即使检查器报告“无待办”，也在真正恢复轮换前重做一次当前
+        # 模式 SWF。这样检查器内部新增/失败的资源前置不会成为漏口。
+        if not self._restore_rotation_swf_after_daily_maintenance(
+            "整点完整日常链"
+        ):
+            self._hourly_daily_maintenance_retry_count += 1
+            self._hourly_daily_maintenance_retry_not_before = (
+                time.monotonic() + retry_gap_s
+            )
+            return False
         self._pending_rotation_full_chain_maintenance = None
         self._rotation_time_check_window_active = False
         self._last_rotation_time_check = 0.0
@@ -14264,7 +14630,7 @@ class DarRouteRunner:
         return True
 
     def _run_pending_rotation_yilu_lanlan_maintenance(self) -> bool:
-        """Run one queued Yilu/Lanlan maintenance request at the rotation boundary."""
+        """Run one queued automatic Yilu/weekend-release request at the rotation boundary."""
         request = getattr(
             self, "_pending_rotation_yilu_lanlan_maintenance", None
         )
@@ -14280,9 +14646,21 @@ class DarRouteRunner:
 
         hour_key = str(request.get("hour_key") or "")
         run_yilu = bool(request.get("run_yilu"))
-        run_lanlan = bool(request.get("run_lanlan"))
+        # Older queued requests can still carry this key after an app update.
+        # Lanlan is manual-only and must not survive into an automatic retry.
+        if bool(request.get("run_lanlan")):
+            request["run_lanlan"] = False
+            self._emit("ℹ️ [整点补跑-轮换外层] 丢弃旧岚岚自动待办", "INFO")
+        run_lanlan = False
         run_weekend_release = bool(request.get("run_weekend_release"))
-        task_label = str(request.get("task_label") or "依卢/岚岚")
+        task_label = "+".join(
+            label
+            for enabled, label in (
+                (run_yilu, "依卢"),
+                (run_weekend_release, "周末放生"),
+            )
+            if enabled
+        ) or "自动日常"
         runner = getattr(self.bot, "run_hourly_yilu_lanlan_maintenance", None)
         if not callable(runner):
             self._emit(
@@ -14295,6 +14673,10 @@ class DarRouteRunner:
             f"🔄 [整点补跑-轮换外层] 旧子模式已退出，开始独立执行：{task_label}",
             "SYSTEM",
         )
+        # 依卢/周末放生的前置会写 Pet254。先废弃轮换缓存，确保后面
+        # 无论成功、失败、记录短路还是截止退出，都不能跳过目标模式
+        # 的 SWF 恢复与删除。
+        self.invalidate_rotation_swf_sync_state(f"整点补跑-{task_label}开始")
         try:
             ok = bool(
                 runner(
@@ -14318,9 +14700,31 @@ class DarRouteRunner:
             )
             ok = False
 
-        self.invalidate_rotation_swf_sync_state(
-            f"整点补跑-{task_label}"
-        )
+        # 子任务可能已经成功，但后续低优先级任务（例如周末放生）失败。
+        # 依卢只以“捕捉记录”决定是否允许重连重试，避免放生阶段失败后重复捕捉。
+        if isinstance(request, dict):
+            daily_runner = getattr(self.bot, "daily_runner", None)
+            now = self._get_beijing_time()
+            try:
+                has_yilu_capture = getattr(
+                    daily_runner,
+                    "has_yilu_capture_record_today",
+                    getattr(daily_runner, "has_yilu_daily_record_today", None),
+                )
+                if bool(request.get("run_yilu")) and callable(
+                    has_yilu_capture
+                ) and has_yilu_capture(now):
+                    request["run_yilu"] = False
+                    self._emit(
+                        "✅ [整点补跑-轮换外层] 已确认依卢捕捉记录，从重试待办中移除依卢；不再刷新重连",
+                        "SUCCESS",
+                    )
+            except Exception as exc:
+                self._emit(
+                    f"⚠️ [整点补跑-轮换外层] 重试前刷新已完成子任务失败：{exc}",
+                    "WARN",
+                )
+
         task_stop_event = getattr(self.bot, "_stop_event", None)
         restart_reason = None
         if isinstance(task_stop_event, threading.Event):
@@ -14329,22 +14733,59 @@ class DarRouteRunner:
             ok = False
             self._emit(
                 f"↩️ [整点补跑-轮换外层] 已接收重启请求：{restart_reason}；"
-                "停止信号已清理，保留待办并由轮换外层重试",
+                "停止信号已清理，保留未完成待办并由轮换外层重试",
                 "SYSTEM",
             )
 
+        if isinstance(request, dict) and not any(
+            bool(request.get(key))
+            for key in ("run_yilu", "run_weekend_release")
+        ):
+            # 最新日志中的真实漏口：依卢执行完写入捕捉记录后会走到
+            # 这里。旧代码直接清待办并返回，绕过 SWF 恢复，导致下一
+            # 轮仍以旧时段缓存“已同步”跳过删除。
+            if not self._restore_rotation_swf_after_daily_maintenance(
+                f"整点补跑-{task_label}-记录确认"
+            ):
+                self._emit(
+                    "❌ [整点补跑-轮换外层] 记录已确认，但轮换SWF恢复失败；"
+                    "保留边界状态，禁止进入目标模式",
+                    "ERROR",
+                )
+                return False
+            self._pending_rotation_yilu_lanlan_maintenance = None
+            self._rotation_yilu_lanlan_maintenance_key = hour_key or None
+            self._rotation_time_check_window_active = False
+            self._last_rotation_time_check = 0.0
+            self._emit(
+                "✅ [整点补跑-轮换外层] 所有待办均已由记录确认，结束本轮，不执行刷新重连",
+                "SUCCESS",
+            )
+            return True
+
         if not ok:
+            self.invalidate_rotation_swf_sync_state(
+                f"整点补跑-{task_label}未完成"
+            )
             expired = self._expire_pending_rotation_yilu_if_needed(request)
             if expired and not isinstance(
                 getattr(self, "_pending_rotation_yilu_lanlan_maintenance", None),
                 dict,
             ):
+                self._restore_rotation_swf_after_daily_maintenance(
+                    f"整点补跑-{task_label}-截止退出"
+                )
                 return True
             self._emit(
                 "⚠️ [整点补跑-轮换外层] 本次未完成；"
                 f"{'依卢窗口已结束，仅保留仍有效环节' if expired else '保留待办并由外层重连重试，不会返回旧子模式'}",
                 "WARN",
             )
+            return False
+
+        if not self._restore_rotation_swf_after_daily_maintenance(
+            f"整点补跑-{task_label}"
+        ):
             return False
 
         self._rotation_yilu_lanlan_maintenance_key = hour_key or None
@@ -14374,7 +14815,7 @@ class DarRouteRunner:
         return hour_start + timedelta(minutes=10)
 
     def _expire_pending_rotation_yilu_if_needed(self, request: dict) -> bool:
-        """Drop stale Yilu work at :10 while preserving a paired Lanlan request."""
+        """Drop stale automatic Yilu work at :10."""
         if not bool(request.get("run_yilu")):
             return False
         hour_key = str(request.get("hour_key") or "")
@@ -14384,11 +14825,11 @@ class DarRouteRunner:
             return False
 
         request["run_yilu"] = False
-        if bool(request.get("run_lanlan")):
-            request["task_label"] = "岚岚"
+        if bool(request.get("run_weekend_release")):
+            request["task_label"] = "周末放生"
             self._emit(
                 f"⏭️ [整点补跑-轮换外层] 依卢窗口已于 {deadline.strftime('%H:%M:%S')} 结束；"
-                "取消依卢且不写完成记录，继续仍有效的岚岚待办",
+                "取消依卢且不写完成记录，保留周末放生待办",
                 "WARN",
             )
             return True
@@ -14435,16 +14876,13 @@ class DarRouteRunner:
             self._emit("⚠️ [整点补跑] 缺少 daily_runner，跳过本小时检查", "WARN")
             return False
         has_yilu = getattr(daily_runner, "has_yilu_daily_record_today", None)
-        has_lanlan = getattr(daily_runner, "has_lanlan_daily_record_today", None)
-        if not callable(has_yilu) or not callable(has_lanlan):
+        if not callable(has_yilu):
             self._rotation_yilu_lanlan_maintenance_key = hour_key
-            self._emit("⚠️ [整点补跑] 缺少依卢/岚岚当日记录接口，跳过本小时检查", "WARN")
+            self._emit("⚠️ [整点补跑] 缺少依卢当日记录接口，跳过本小时检查", "WARN")
             return False
 
         try:
             yilu_done = bool(has_yilu(now))
-            lanlan_done = bool(has_lanlan(now))
-            lanlan_target = self.bot._lanlan_cyan_pet_for_current_time(now)
             has_weekend_release = getattr(
                 daily_runner, "has_one_click_release_weekly_record", None
             )
@@ -14460,12 +14898,10 @@ class DarRouteRunner:
 
         yilu_window_open = 0 <= int(now.minute) < 10
         run_yilu = (not yilu_done) and yilu_window_open
-        run_lanlan = (not lanlan_done) and lanlan_target is not None
-        if not run_yilu and not run_lanlan and not run_weekend_release:
+        if not run_yilu and not run_weekend_release:
             self._rotation_yilu_lanlan_maintenance_key = hour_key
             self._emit(
                 f"⏰ [整点补跑] {hour_key} 无需补跑：依卢={'已执行' if yilu_done else '等待下个整点前10分钟'}，"
-                f"岚岚={'已执行' if lanlan_done else '不在预定时间'}，"
                 f"周末放生={'本周已执行' if int(now.weekday()) in (5, 6) else '非周末跳过'}",
                 "INFO",
             )
@@ -14475,21 +14911,18 @@ class DarRouteRunner:
             label
             for enabled, label in (
                 (run_yilu, "依卢"),
-                (run_lanlan, "岚岚"),
                 (run_weekend_release, "周末放生"),
             )
             if enabled
         )
         self._emit(
             f"⏰ [整点补跑] {hour_key} 状态：依卢={'已执行' if yilu_done else ('待执行' if yilu_window_open else '等待下个整点前10分钟')}，"
-            f"岚岚={'已执行' if lanlan_done else ('待执行' if lanlan_target is not None else '不在预定时间')}；"
             f"本次={task_label}",
             "SYSTEM",
         )
         request = {
             "hour_key": hour_key,
             "run_yilu": run_yilu,
-            "run_lanlan": run_lanlan,
             "task_label": task_label,
         }
         if run_weekend_release:
@@ -15207,6 +15640,21 @@ class DarRouteRunner:
                 self._emit(f"[{reason_tag}] {to_script}.json 失败", "WARN")
                 return False
 
+            if str(getattr(profile, "route_hint", "") or "").strip() == "粉粉":
+                if not self._run_powder_post_to_route(
+                    stop_event,
+                    use_foreground,
+                    start_cursor=to_start_cursor,
+                ):
+                    self._emit(f"[{reason_tag}] 粉粉 to脚本后入口门控失败", "ERROR")
+                    return False
+                self._emit(
+                    f"[{reason_tag}] 粉粉入口门控通过：map484反向扫描，后续484→478→479向后等待",
+                    "SUCCESS",
+                )
+                self._on_map_zero_gate_passed()
+                return True
+
             if self._is_wusuo_profile(profile):
                 if not self._wait_wusuo_map325_and_probe_after_to(
                     to_start_cursor,
@@ -15903,7 +16351,7 @@ class DarRouteRunner:
             except Exception:
                 return False
 
-        def _login_probe_is_pure_white() -> bool:
+        def _login_probe_is_target_blue() -> bool:
             probe_key = None
             for k in ("巅峰对战.登录探针", "登录.登录探针"):
                 if _region_exists(k):
@@ -15915,7 +16363,7 @@ class DarRouteRunner:
             if not reg:
                 return False
             try:
-                return self._check_white_probe_pure_white(reg)
+                return self._check_login_probe_target_blue(reg)
             except Exception:
                 return False
 
@@ -15951,7 +16399,7 @@ class DarRouteRunner:
             except Exception:
                 return None
 
-        # Phase A: click confirm/login until the login probe becomes white.
+        # Phase A: click confirm/login until the login probe becomes blue.
         click_sequence = [
             ("刷新.普通确认", "对话框.普通确认"),
             ("刷新.登录",),
@@ -15985,7 +16433,7 @@ class DarRouteRunner:
                         return True
             cursor = kernel_cursor()
 
-            if _login_probe_is_pure_white():
+            if _login_probe_is_target_blue():
                 break
 
             now = time.time()
@@ -16006,8 +16454,8 @@ class DarRouteRunner:
                 last_click = now
             time.sleep(poll)
 
-        # 登录探针变白后，OCR服务器探针并点击目标服务器直到地图出现。
-        self._emit(f"[{log_tag}] 登录探针已变白，开始OCR选择服务器", "SUCCESS")
+        # 登录探针变蓝后，OCR服务器探针并点击目标服务器直到地图出现。
+        self._emit(f"[{log_tag}] 登录探针已变蓝，开始OCR选择服务器", "SUCCESS")
 
         probe_to_server_click = [
             ("巅峰对战.服务器一探针", ("巅峰对战.服务器一",)),
@@ -16124,8 +16572,9 @@ class DarRouteRunner:
         *,
         force_molecule_converter: bool = False,
         skip_molecule_converter: bool = False,
+        skip_1and1_confirm: bool = False,
     ) -> bool:
-        """Gate after clicking refresh base: wait for map/newNPC and optional converter flow."""
+        """Gate after clicking refresh base: wait for map/newNPC and optional confirm/converter flow."""
         from core.logger import fetch_kernel_since, kernel_cursor
 
         # The caller already clicked base; only inspect fresh kernel lines.
@@ -16145,25 +16594,18 @@ class DarRouteRunner:
             has_npc = any(line_matches(RE_NEWNPC_MULTI, str(ln)) for ln in seg)
             return last_map, has_npc, len(seg)
 
-        def _double_confirm() -> bool:
-            self._emit(f"[{log_tag}] 基地门控通过后双击普通确认", "INFO")
-            for _ in range(2):
-                clicked = False
-                for key in (
-                    "对话框.普通确认",
-                    "刷新.普通确认",
-                ):
-                    try:
-                        self._click_region(key, use_foreground)
-                        clicked = True
-                        break
-                    except KeyError:
-                        continue
-                if not clicked:
-                    self._emit(f"[{log_tag}] 缺少普通确认区域", "WARN")
-                    return False
-                time.sleep(0.12)
-            return True
+        def _wait_and_dismiss_1and1() -> bool:
+            self._emit(
+                f"[{log_tag}] 基地门控通过后等待0.8s，再检测1AND1（1s超时）",
+                "INFO",
+            )
+            self._sleep_abortable(stop_event, 0.8, tick=0.05)
+            return self._dismiss_1and1_until_disappear(
+                use_foreground,
+                stop_event,
+                timeout_s=1.0,
+                log_tag=f"{log_tag}-基地门控1AND1",
+            )
 
         def _maybe_run_molecule_converter_flow() -> bool:
             """Run molecule converter flow if throttle allows it."""
@@ -16209,7 +16651,18 @@ class DarRouteRunner:
                     f"[{log_tag}] 基地门控通过：map={last_map} + newNpc（新增日志 {nlines} 行）",
                     "SUCCESS",
                 )
-                if not _double_confirm():
+                if skip_1and1_confirm:
+                    self._emit(
+                        f"[{log_tag}] 跳过默认1AND1确认，交给调用方的基地探针门控",
+                        "INFO",
+                    )
+                elif not _wait_and_dismiss_1and1():
+                    return False
+                elif not self._click_base_middle_right_after_1and1(
+                    use_foreground,
+                    stop_event,
+                    log_tag=log_tag,
+                ):
                     return False
                 time.sleep(0.25)
                 if skip_molecule_converter:
@@ -16875,13 +17328,13 @@ class DarRouteRunner:
         use_foreground: bool,
         stop_event: threading.Event,
     ) -> bool:
-        """预选重连：刷新登录、清包、签到/小蜜蜂、取日常六宠、跟随精灵一、接受任务。"""
+        """预选重连：刷新登录、签到/小蜜蜂、清包、取日常六宠、跟随精灵一、接受任务。"""
         log_tag = "预选前置"
         if not window_manager.find_window():
             self._emit(f"❌ [{log_tag}] 未检测到游戏窗口", "ERROR")
             return False
         self._emit(
-            f"📋 [{log_tag}] 开始：重连→清包→签到/小蜜蜂→跳过尼尔冲经验及其二次清包→日常六宠→跟随精灵一→接受任务",
+            f"📋 [{log_tag}] 开始：重连→签到/小蜜蜂→清包→跳过尼尔冲经验及其二次清包→日常六宠→跟随精灵一→接受任务",
             "SYSTEM",
         )
         if not self.run_refresh_login_until_map(
@@ -16892,14 +17345,6 @@ class DarRouteRunner:
             self._emit(f"❌ [{log_tag}] 刷新登录失败", "ERROR")
             return False
         if stop_event.is_set() or getattr(self.bot, "stop_current", False):
-            return False
-
-        if not self._rotation_step2_clear_backpack(
-            use_foreground,
-            stop_event,
-            log_tag=f"{log_tag}·首次清包",
-        ):
-            self._emit(f"❌ [{log_tag}] 首次清空背包失败", "ERROR")
             return False
 
         self._pre_daily_run_script_if_present(
@@ -16975,6 +17420,14 @@ class DarRouteRunner:
                 self._sleep_abortable(stop_event, 0.3)
             except Exception:
                 pass
+
+        if not self._rotation_step2_clear_backpack(
+            use_foreground,
+            stop_event,
+            log_tag=f"{log_tag}·首次清包",
+        ):
+            self._emit(f"❌ [{log_tag}] 首次清空背包失败", "ERROR")
+            return False
 
         self._emit(f"⏭️ [{log_tag}] 暂时跳过尼尔冲经验；同步跳过尼尔流程里的第二次清包", "INFO")
         if not self._pre_daily_place_daily_six_pets(
@@ -19292,6 +19745,13 @@ class DarRouteRunner:
 
     def _should_use_skill3_for_resource_defeat(self, unique_ids: set) -> bool:
         prof = getattr(self, "_configured_nieo_profile", None)
+        if bool(getattr(self, "_nieo_skill4_defeat_mode_active", False)):
+            _skill3_threshold, skill4_threshold = (
+                self._configured_nieo_skill_recovery_thresholds()
+            )
+            committed = int(getattr(self, "_post_recover_skill4_uses", 0) or 0)
+            current = int(getattr(self, "_current_battle_skill4_uses", 0) or 0)
+            return committed + current >= skill4_threshold
         names = []
         if prof is not None:
             if getattr(prof, "sequential_skill_recovery", False):
@@ -21561,7 +22021,12 @@ class DarRouteRunner:
             "failed_capsule_only": False,
         }
         cycle_ov = self._capsule_cycle_tiers_for_current_battle()
-        capsule_label_map = {"high": "高级", "super": "超级", "special": "特级"}
+        capsule_label_map = {
+            "mid": "中级",
+            "high": "高级",
+            "super": "超级",
+            "special": "特级",
+        }
         capsule_label = "/".join(capsule_label_map.get(t, str(t)) for t in cycle_ov)
 
         def action_callback(round_idx: int) -> str:
@@ -21853,6 +22318,7 @@ class DarRouteRunner:
                 if not self._sync_swf_for_rotation_segment(
                     current_mode,
                     log_tag=f"轮换/{current_mode}",
+                    force=first_segment_sync,
                     runtime_subset=not (initial_swf_full and first_segment_sync),
                 ):
                     self._emit("[轮换模式] 当前时段 SWF 同步失败，等待后重试", "WARN")
@@ -22451,14 +22917,53 @@ class DarRouteRunner:
             else:
                 self._emit(f"[{reason}] 缺少 daily_runner，无法执行 to螳螂", "ERROR")
                 return False
-            self._sleep_abortable(stop_event, 2.0)
-            last_map_id, has_newNPC = self._check_last_map_and_newnpc(11, timeout_s=10.0)
-            return bool(last_map_id == 11 and has_newNPC)
+            return self._complete_mantis_map11_entry_after_to(
+                use_foreground,
+                stop_event,
+                log_tag=reason,
+            )
         except Exception as e:
             self._emit(f"[{reason}] 异常：{e}", "ERROR")
             return False
         finally:
             self._clear_rotation_reconnect_active(reason)
+
+    def _complete_mantis_map11_entry_after_to(
+        self,
+        use_foreground: bool,
+        stop_event: threading.Event,
+        *,
+        log_tag: str,
+    ) -> bool:
+        """Finish the mantis entry chain: to螳螂 lands on map10, then 10to11."""
+        if stop_event.is_set() or getattr(self.bot, "stop_current", False):
+            return False
+
+        self._emit(
+            f"[{log_tag}] to螳螂 已落在 map10，执行 10to11 进入 map11",
+            "SYSTEM",
+        )
+        map11_cursor = kernel_cursor()
+        if not self._execute_map_entry_script(11, use_foreground, stop_event):
+            self._emit(f"[{log_tag}] 10to11 进图脚本失败", "WARN")
+            return False
+
+        last_map_id, has_new_npc = self._wait_after_to_then_check_last_map_and_newnpc(
+            11,
+            stop_event,
+            timeout_s=15.0,
+            log_tag=f"{log_tag}·10to11",
+            start_cursor=map11_cursor,
+        )
+        if last_map_id == 11 and has_new_npc:
+            self._emit(f"[{log_tag}] 螳螂入口完成：map11 + newNpc", "SUCCESS")
+            return True
+
+        self._emit(
+            f"[{log_tag}] 10to11 后地图门控失败：map={last_map_id}, newNpc={has_new_npc}",
+            "WARN",
+        )
+        return False
 
     def _rotation_step1_login(
         self,
@@ -23385,8 +23890,14 @@ class DarRouteRunner:
         self._hide_newnpc_multi_4_for_warehouse(log_tag)
         return self._click_region("精灵仓库.打开", use_foreground)
 
-    def _click_pet_warehouse_close(self, use_foreground: bool, *, log_tag: str = ""):
-        ret = self._click_region("精灵仓库.关闭", use_foreground)
+    def _click_pet_warehouse_close(
+        self,
+        use_foreground: bool,
+        *,
+        log_tag: str = "",
+        warehouse_prefix: str = "精灵仓库",
+    ):
+        ret = self._click_region(f"{warehouse_prefix}.关闭", use_foreground)
         self._keep_newnpc_multi_4_hidden(log_tag)
         return ret
 
@@ -23437,8 +23948,11 @@ class DarRouteRunner:
         *,
         log_tag: str,
         timeout_s: float = 8.0,
+        warehouse_prefix: str = "精灵仓库",
     ) -> bool:
-        for key in ("精灵仓库.ALL", "精灵仓库.右"):
+        all_key = f"{warehouse_prefix}.ALL"
+        right_key = f"{warehouse_prefix}.右"
+        for key in (all_key, right_key):
             if not self.regions.get(key):
                 self._emit(f"[{log_tag}] 缺少区域：{key}", "ERROR")
                 return False
@@ -23449,22 +23963,22 @@ class DarRouteRunner:
         while time.time() - t0 < timeout_s:
             if stop_event.is_set() or getattr(self.bot, "stop_current", False):
                 return False
-            rgb = self._mean_rgb_for_region_key("精灵仓库.右")
+            rgb = self._mean_rgb_for_region_key(right_key)
             if self._warehouse_right_rgb_is_available(rgb):
-                self._emit(f"[{log_tag}] 精灵仓库.ALL 已生效：精灵仓库.右已亮灰 RGB={rgb}", "SUCCESS")
+                self._emit(f"[{log_tag}] {all_key} 已生效：{right_key}已亮灰 RGB={rgb}", "SUCCESS")
                 return True
             attempts += 1
             if time.time() - last_log >= 1.0:
                 self._emit(
-                    f"[{log_tag}] 点击 精灵仓库.ALL 等待 精灵仓库.右亮灰：RGB={rgb}，尝试 {attempts}",
+                    f"[{log_tag}] 点击 {all_key} 等待 {right_key}亮灰：RGB={rgb}，尝试 {attempts}",
                     "DEBUG",
                 )
                 last_log = time.time()
-            self._click_region("精灵仓库.ALL", use_foreground)
+            self._click_region(all_key, use_foreground)
             self._sleep_abortable(stop_event, 0.25, tick=0.05)
 
-        rgb = self._mean_rgb_for_region_key("精灵仓库.右")
-        self._emit(f"[{log_tag}] 点击 精灵仓库.ALL 超时：精灵仓库.右仍未亮灰 RGB={rgb}", "ERROR")
+        rgb = self._mean_rgb_for_region_key(right_key)
+        self._emit(f"[{log_tag}] 点击 {all_key} 超时：{right_key}仍未亮灰 RGB={rgb}", "ERROR")
         return False
 
     def _warehouse_right_until_end(
@@ -23963,6 +24477,27 @@ class DarRouteRunner:
         if special_gate is False:
             return False
 
+        if self._is_mantis_dar_map11_profile(profile):
+            if not self._complete_mantis_map11_entry_after_to(
+                use_foreground,
+                stop_event,
+                log_tag="轮换模式-螳螂",
+            ):
+                return False
+            special_gate = True
+
+        if (
+            profile is not None
+            and str(getattr(profile, "route_hint", "") or "").strip() == "粉粉"
+        ):
+            if not self._run_powder_post_to_route(
+                stop_event,
+                use_foreground,
+                start_cursor=to_start_cursor,
+            ):
+                return False
+            special_gate = True
+
         self._sleep_abortable(stop_event, 2.0)
 
         if expected_map_id is not None and special_gate is not True:
@@ -24172,6 +24707,9 @@ class DarRouteRunner:
         self._sleep_abortable(stop_event, 0.35)
         if not self._pinnacle_ensure_lobby_map4(use_foreground, stop_event):
             return False
+        from core.logger import kernel_cursor
+
+        battle_map_cursor = kernel_cursor()
         self._emit("[巅峰对战] 执行脚本 fix_script/巅峰对战.json", "SYSTEM")
         if hasattr(self.bot, "daily_runner"):
             try:
@@ -24185,7 +24723,12 @@ class DarRouteRunner:
             self._emit("[巅峰对战] 缺少 daily_runner", "ERROR")
             return False
         self._sleep_abortable(stop_event, 1.0)
-        if not self._pinnacle_wait_for_map(self.PINNACLE_BATTLE_AREA_MAP_ID, self.PINNACLE_MAP_WAIT_SEC, stop_event):
+        if not self._pinnacle_wait_for_map(
+            self.PINNACLE_BATTLE_AREA_MAP_ID,
+            self.PINNACLE_MAP_WAIT_SEC,
+            stop_event,
+            start_cursor=battle_map_cursor,
+        ):
             return False
         if not self._pinnacle_click_entry_and_start_until_petitem(mode, use_foreground, stop_event):
             return False
@@ -24291,31 +24834,126 @@ class DarRouteRunner:
         return self._get_last_map_id()
 
     def _pinnacle_wait_for_map(
-        self, target_map_id: int, timeout_s: float, stop_event: threading.Event
+        self,
+        target_map_id: int,
+        timeout_s: float,
+        stop_event: threading.Event,
+        *,
+        start_cursor: Optional[int] = None,
     ) -> bool:
+        from core.logger import fetch_kernel_since, kernel_cursor
+
+        cursor = kernel_cursor() if start_cursor is None else int(start_cursor)
+        seen_map_ids: set[int] = set()
+        self._emit(
+            f"[巅峰对战] 等待本轮新日志 map{int(target_map_id)}，超时={float(timeout_s):.1f}s",
+            "INFO",
+        )
         t0 = time.time()
         while (time.time() - t0) < timeout_s:
             if stop_event.is_set() or getattr(self.bot, "stop_current", False):
                 return False
-            if self._pinnacle_latest_map_id() == int(target_map_id):
-                return True
+            rows = fetch_kernel_since(cursor, return_rows=True)
+            if isinstance(rows, list):
+                for seq, _ts, line in rows:
+                    cursor = max(cursor, int(seq))
+                    map_id = first_map_id_in_line(str(line))
+                    if map_id is not None:
+                        seen_map_ids.add(int(map_id))
+                    if map_id == int(target_map_id):
+                        self._emit(
+                            f"[巅峰对战] 本轮新日志检测到目标地图 map{target_map_id}",
+                            "SUCCESS",
+                        )
+                        return True
             time.sleep(0.2)
+        seen_text = ",".join(str(x) for x in sorted(seen_map_ids)) or "无"
+        self._emit(
+            f"[巅峰对战] 等待 map{int(target_map_id)} 超时，本轮见过地图={seen_text}",
+            "WARN",
+        )
         return False
 
     def _pinnacle_ensure_lobby_map4(
         self, use_foreground: bool, stop_event: threading.Event
     ) -> bool:
-        last_id = self._pinnacle_latest_map_id()
-        if last_id == self.PINNACLE_TARGET_LOBBY_MAP_ID:
-            return True
+        from core.logger import fetch_kernel_since, kernel_cursor
+
+        map_cursor = kernel_cursor()
         try:
+            self._emit("[巅峰对战] 点击地图，等待 worldMap.swf 加载", "INFO")
             self._click_region("巅峰对战.地图", use_foreground)
-            self._sleep_abortable(stop_event, 0.3)
-            self._click_region("巅峰对战.船长室", use_foreground)
         except KeyError as e:
             self._emit(f"[巅峰对战] 缺少区域：{e}", "ERROR")
             return False
-        return self._pinnacle_wait_for_map(self.PINNACLE_TARGET_LOBBY_MAP_ID, self.PINNACLE_MAP_WAIT_SEC, stop_event)
+
+        cursor = map_cursor
+        world_map_seen = False
+        world_deadline = time.time() + 6.0
+        while time.time() < world_deadline:
+            if stop_event.is_set() or getattr(self.bot, "stop_current", False):
+                return False
+            rows = fetch_kernel_since(cursor, return_rows=True)
+            if isinstance(rows, list):
+                for seq, _ts, line in rows:
+                    cursor = max(cursor, int(seq))
+                    line_text = str(line)
+                    if first_map_id_in_line(line_text) == self.PINNACLE_TARGET_LOBBY_MAP_ID:
+                        self._emit("[巅峰对战] 已直接进入 map4", "SUCCESS")
+                        return True
+                    normalized = line_text.lower().replace("/", "\\")
+                    if "path=resource\\worldmap.swf" in normalized:
+                        world_map_seen = True
+            if world_map_seen:
+                break
+            time.sleep(0.1)
+
+        if not world_map_seen:
+            self._emit("[巅峰对战] 点击地图后未检测到 worldMap.swf", "WARN")
+            return False
+
+        self._emit("[巅峰对战] 已检测到 worldMap.swf，开始点击船长室直到 map4", "SUCCESS")
+        self._sleep_abortable(stop_event, 0.5)
+        deadline = time.time() + self.PINNACLE_MAP_WAIT_SEC
+        next_click_at = 0.0
+        click_count = 0
+        seen_map_ids: set[int] = set()
+        while time.time() < deadline:
+            if stop_event.is_set() or getattr(self.bot, "stop_current", False):
+                return False
+            rows = fetch_kernel_since(cursor, return_rows=True)
+            if isinstance(rows, list):
+                for seq, _ts, line in rows:
+                    cursor = max(cursor, int(seq))
+                    map_id = first_map_id_in_line(str(line))
+                    if map_id is not None:
+                        seen_map_ids.add(int(map_id))
+                    if map_id == self.PINNACLE_TARGET_LOBBY_MAP_ID:
+                        self._emit(
+                            f"[巅峰对战] 船长室点击成功，第 {click_count} 次后检测到 map4",
+                            "SUCCESS",
+                        )
+                        return True
+
+            now = time.time()
+            if now >= next_click_at:
+                try:
+                    self._click_region("巅峰对战.船长室", use_foreground)
+                except KeyError as e:
+                    self._emit(f"[巅峰对战] 缺少区域：{e}", "ERROR")
+                    return False
+                click_count += 1
+                if click_count == 1 or click_count % 5 == 0:
+                    self._emit(f"[巅峰对战] 已点击船长室 {click_count} 次，等待 map4", "DEBUG")
+                next_click_at = now + 0.8
+            time.sleep(0.1)
+
+        seen_text = ",".join(str(x) for x in sorted(seen_map_ids)) or "无"
+        self._emit(
+            f"[巅峰对战] 船长室点击 {click_count} 次仍未进入 map4，本轮见过地图={seen_text}",
+            "WARN",
+        )
+        return False
 
     def _pinnacle_wait_petitem(
         self,
