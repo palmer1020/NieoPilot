@@ -26,7 +26,7 @@ if str(_PROJECT_ROOT) not in sys.path:
 try:
     from config import GAME_SWF_FOLDER, GAME_ASSET_BASE_PATH
 except ImportError:
-    GAME_ASSET_BASE_PATH = r"E:\1\NieoGame\NieoData\resource"
+    GAME_ASSET_BASE_PATH = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "nieo", "NieoGame", "NieoData", "resource")
     GAME_SWF_FOLDER = os.path.join(GAME_ASSET_BASE_PATH, "pet", "swf")
 
 DST_DIR = Path(GAME_SWF_FOLDER)

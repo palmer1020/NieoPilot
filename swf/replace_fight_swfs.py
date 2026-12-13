@@ -42,7 +42,7 @@ try:
 except ImportError:
     _here = Path(__file__).resolve().parent.parent
     BASE_PATH = str(_here)
-    GAME_ASSET_BASE_PATH = r"E:\1\NieoGame\NieoData\resource"
+    GAME_ASSET_BASE_PATH = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Programs", "nieo", "NieoGame", "NieoData", "resource")
     GAME_FIGHT_PET_SWF_DIR = os.path.join(
         GAME_ASSET_BASE_PATH, "fightResource", "pet", "swf"
     )
