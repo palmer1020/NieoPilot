@@ -155,7 +155,7 @@ def draw_points_on_screen(points: List[Tuple[int, Region, Tuple[float, float]]],
         # 绘制点编号（白色背景，黑色文字）
         try:
             # 尝试使用中文字体
-            font = ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", 16)  # 微软雅黑
+            font = ImageFont.truetype(os.path.join(os.environ.get("WINDIR", "C:\\Windows"), "Fonts", "msyh.ttc"), 16)  # 微软雅黑
         except:
             try:
                 font = ImageFont.truetype("arial.ttf", 16)

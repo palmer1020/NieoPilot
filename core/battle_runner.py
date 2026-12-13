@@ -1,5 +1,6 @@
 # core/battle_runner.py
 import os
+_AGENT_DEBUG_LOG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), ".cursor", "debug.log")
 import re
 import json
 import time
@@ -1463,7 +1464,7 @@ class BattleRunner:
         
         # #region agent log
         try:
-            with open(r"c:\Users\dayuz\OneDrive\Desktop\nieo\NieoPilot\.cursor\debug.log", "a", encoding="utf-8") as f:
+            with open(_AGENT_DEBUG_LOG, "a", encoding="utf-8") as f:
                 f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"B","location":"battle_runner.py:1381","message":"螳螂模式启动","data":{"map_swf_id":map_swf_id,"invincible_first_round":invincible_first_round,"t0":t0},"timestamp":int(time.time()*1000)})+"\n")
         except: pass
         # #endregion
@@ -1533,7 +1534,7 @@ class BattleRunner:
                 # #region agent log
                 elapsed = time.time() - t0
                 try:
-                    with open(r"c:\Users\dayuz\OneDrive\Desktop\nieo\NieoPilot\.cursor\debug.log", "a", encoding="utf-8") as f:
+                    with open(_AGENT_DEBUG_LOG, "a", encoding="utf-8") as f:
                         f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"B","location":"battle_runner.py:1415","message":"螳螂模式主循环迭代","data":{"elapsed":elapsed,"round_idx":round_idx,"npc_seen":npc_seen,"map_seen_at":map_seen_at,"any_map_seen_at":any_map_seen_at,"last_action_at":last_action_at,"time_since_last_action":time.time()-last_action_at if last_action_at > 0 else 0},"timestamp":int(time.time()*1000)})+"\n")
                 except: pass
                 # #endregion
@@ -1543,7 +1544,7 @@ class BattleRunner:
                     self.bot.emit_and_log(f"⏱️ 战斗总时长超时（{MAX_BATTLE_DURATION}s），强制退出", "ERROR")
                     # #region agent log
                     try:
-                        with open(r"c:\Users\dayuz\OneDrive\Desktop\nieo\NieoPilot\.cursor\debug.log", "a", encoding="utf-8") as f:
+                        with open(_AGENT_DEBUG_LOG, "a", encoding="utf-8") as f:
                             f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"B","location":"battle_runner.py:1420","message":"螳螂模式总超时退出","data":{"elapsed":elapsed,"round_idx":round_idx},"timestamp":int(time.time()*1000)})+"\n")
                     except: pass
                     # #endregion
@@ -1620,7 +1621,7 @@ class BattleRunner:
                         self.bot.emit_and_log(f"⏱️ {MAX_ENTRY_DURATION}秒未检测到入战信号，可能卡死", "ERROR")
                         # #region agent log
                         try:
-                            with open(r"c:\Users\dayuz\OneDrive\Desktop\nieo\NieoPilot\.cursor\debug.log", "a", encoding="utf-8") as f:
+                            with open(_AGENT_DEBUG_LOG, "a", encoding="utf-8") as f:
                                 f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"B","location":"battle_runner.py:1502","message":"螳螂模式入战超时退出","data":{"entry_elapsed":entry_elapsed},"timestamp":int(time.time()*1000)})+"\n")
                         except: pass
                         # #endregion
@@ -1663,7 +1664,7 @@ class BattleRunner:
                     self.bot.emit_and_log(f"⏱️ 回合{round_idx}超过{MAX_ROUND_DURATION}秒无动作，可能卡死", "ERROR")
                     # #region agent log
                     try:
-                        with open(r"c:\Users\dayuz\OneDrive\Desktop\nieo\NieoPilot\.cursor\debug.log", "a", encoding="utf-8") as f:
+                        with open(_AGENT_DEBUG_LOG, "a", encoding="utf-8") as f:
                             f.write(json.dumps({"sessionId":"debug-session","runId":"run1","hypothesisId":"B","location":"battle_runner.py:1481","message":"螳螂模式回合超时退出","data":{"round_idx":round_idx,"time_since_last_action":now-last_action_at},"timestamp":int(time.time()*1000)})+"\n")
                     except: pass
                     # #endregion

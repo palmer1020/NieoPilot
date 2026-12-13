@@ -37,7 +37,9 @@ def _resolve_nieo_game_exe() -> str:
     for raw in candidates:
         if raw:
             return os.path.abspath(raw)
-    return os.path.abspath(os.path.join("E:\\", "nieo", "NieoGame", "Nieo.exe"))
+    return os.path.abspath(
+        os.path.join(local_app or "C:\\", "Programs", "nieo", "NieoGame", "Nieo.exe")
+    )
 
 
 # 1. 游戏主窗口标题（须与 Win32 标题栏文字完全一致）
