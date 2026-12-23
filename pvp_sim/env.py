@@ -8,7 +8,7 @@ from . import engine as E
 from . import teams
 
 NT = 16                      # 单属性个数
-MFEAT = 34                   # 每个技能的特征数
+MFEAT = 35                   # 每个技能的特征数
 PFEAT = 9 + NT               # 每只精灵的基本特征数
 VFEAT = 40                   # 每方场上状态特征数
 OBS_PET = 1 + PFEAT + 4 * MFEAT
@@ -73,6 +73,7 @@ def _pet_obs(P, A, SEEN, MSEEN, s, i, own, out):
         out[w + 6] = E.STAB[E.MOVES[m, E.M_TYPE], p[E.PTYPE]] > 1
         for z in range(MS.shape[1]):
             out[w + 7 + z] = MS[m, z]
+        out[w + MFEAT - 1] = E.dot_frac(q, b, m)
 
 
 @E.nj
@@ -112,10 +113,13 @@ def observe(P, A, S, G, SEEN, MSEEN, side, full, pets, vol):
         s1 = mine[E.SPE] * E.stage_mult(A[i, side, E.ST + 4])
         s2 = his[E.SPE] * E.stage_mult(A[i, o, E.ST + 4])
         vol[i, 2 * VFEAT + 1] = 1.0 if s1 > s2 else -1.0 if s1 < s2 else 0.0
+        for z, s in ((0, side), (1, o)):              # 自爆后留给下一只的加成
+            vol[i, 2 * VFEAT + 3 + 2 * z] = S[i, s, E.ENTER_BOOST] >= 100
+            vol[i, 2 * VFEAT + 4 + 2 * z] = S[i, s, E.ENTER_BOOST] == 2
         vol[i, 2 * VFEAT + 2] = E.alive_count(P[i], side) / 6 - E.alive_count(P[i], o) / 6
 
 
-VDIM = 2 * VFEAT + 3
+VDIM = 2 * VFEAT + 7
 
 
 @nb.njit(cache=True, parallel=True)

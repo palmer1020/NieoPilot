@@ -13,8 +13,6 @@ from pvp_sim import engine as E, net, teams
 from pvp_sim.env import Batch
 from pvp_sim.meta import nash, play
 
-REAL = [["奇吉克尔", "巴斯特", "魔焰猩猩", "盖亚", "鲁斯王", "克尔加德"]]     # 排位日记 56，1119 到 1205 分
-
 
 def play_expert(t0, t1, seed):
     """双方都用照天梯打法写的陪练来开。"""
@@ -40,7 +38,7 @@ def main():
     ap.add_argument("--top", type=int, default=10)
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
-    names = [t["team"] for f in a.files for t in json.loads(Path(f).read_text(encoding="utf-8"))["teams"][:a.top]] + REAL
+    names = [t["team"] for f in a.files for t in json.loads(Path(f).read_text(encoding="utf-8"))["teams"][:a.top]] + [[teams.NAME[i] for i in t] for t in teams.REAL]
     T = np.array([[teams.BY_NAME[x] for x in t] for t in names])
     n = len(T)
     p = net.load(a.policy)
@@ -63,7 +61,7 @@ def main():
         out[who] = (M.sum(1) - .5) / (n - 1), nash(M), np.where(np.eye(n) > 0, 1, M).min(1)
     rows = [dict(team=names[i], stars=int(teams.COST[T[i]].sum()), ai=round(float(out["AI"][0][i]), 3),
                  bot=round(float(out["陪练"][0][i]), 3), nash=round(float(out["AI"][1][i]), 3),
-                 worst=round(float(out["AI"][2][i]), 3), real=i == n - 1) for i in range(n)]
+                 worst=round(float(out["AI"][2][i]), 3), real=i >= n - len(teams.REAL)) for i in range(n)]
     rows.sort(key=lambda r: -(r["ai"] + r["bot"]))
     Path(a.out).write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
     print("两种开法名次相关", np.corrcoef(out["AI"][0], out["陪练"][0])[0, 1].round(2))

@@ -221,3 +221,18 @@ def test_expert_clears_boost_and_finishes_with_priority():
     b = duel("泰勒斯", "尤纳斯", ["破空裂击", "闪光一击"], ["黑暗之门"] * 4)
     b.P[0, 1, 0, E.HP] = 5
     assert b.P[0, 0, 0, E.SPE] < b.P[0, 1, 0, E.SPE] and b.expert(0)[0] == 1
+
+
+def test_dot_and_fixed_damage_are_visible():
+    b = duel("巴斯特", "鲁斯王", ["痛苦撕裂"], ["剑舞"])
+    P, A = b.P[0], b.A[0]
+    assert E.dot_frac(P[1, 0], A[1], move("痛苦撕裂")) == pytest.approx(300 / P[1, 0, E.MHP] * .95)
+    a = duel("奇吉克尔", "鲁斯王", ["星空火雨"])
+    assert E.expected_frac(a.P[0, 0, 0], a.A[0, 0], a.P[0, 1, 0], a.A[0, 1], move("星空火雨")) > 100 / a.P[0, 1, 0, E.MHP]
+
+
+def test_old_policy_still_loads():
+    from pvp_sim import net
+    import jax
+    b = duel("巴斯特", "鲁斯王")
+    net.act(net.load("pvp_sim/runs/v1/policy.npz"), jax.random.PRNGKey(0), *b.obs(0), b.mask[:, 0])

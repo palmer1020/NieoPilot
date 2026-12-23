@@ -170,6 +170,14 @@ def expected_frac(p, a, q, b, m):
             hits = (EFFS[m, j, 1] + EFFS[m, j, 2]) / 2.0
         elif e == 29:
             add += EFFS[m, j, 1]
+        elif e == 111:
+            add += 100
+        elif e == 93:
+            add += EFFS[m, j, 1] * EFFS[m, j, 2] / 100.0
+        elif e == 28:
+            add += q[MHP] // max(1, EFFS[m, j, 1])
+        elif e == 9 and a[COMBOMV] == m:
+            pw = min(pw + EFFS[m, j, 1] * a[COMBO], float(max(EFFS[m, j, 2], MOVES[m, M_POW])))
         elif e == 61:
             pw = 100.0
         elif e == 70:
@@ -187,8 +195,29 @@ def expected_frac(p, a, q, b, m):
         pw *= 0.5
     if (MOVES[m, M_CAT] == 1 and b[PHALF] > 0) or (MOVES[m, M_CAT] == 2 and b[SHALF] > 0):
         mod *= 0.5
+    if a[CRITALL] > 0:
+        mod *= CRIT_MULT
     d = raw_damage(pw, x, y, mod, 236.0) * hits + add
     return d / q[MHP] * min(100, MOVES[m, M_ACC]) / 100.0
+
+
+@nj
+def dot_frac(q, b, m):
+    """这一招挂上的持续扣血，按扣 3 回合估，占对方最大体力的比例。已经挂着的不重复算。"""
+    v = 0.0
+    if m == 0 or q[MHP] <= 0:
+        return v
+    for j in range(NE):
+        e, x, y, z = EFFS[m, j, 0], EFFS[m, j, 1], EFFS[m, j, 2], EFFS[m, j, 3]
+        if e == 0:
+            break
+        if e == 60 and b[FIXD] == 0:
+            v += min(x, 3) * y / q[MHP]
+        elif e == 76 and b[FIXD] == 0:
+            v += x / 100.0 * min(y, 3) * z / q[MHP]
+        elif e in (11, 12, 14) and not has_status(b):
+            v += x / 100.0 * 2.0 / DOT_DIV
+    return v * min(100, MOVES[m, M_ACC]) / 100.0
 
 
 @nj
@@ -616,9 +645,9 @@ def use_move(P, A, S, s, k, first):
             add_stage(a, 2, 2)
             add_stage(a, 4, 1)
             add_stage(a, 5, 1)
-        elif e == 59:
+        elif e == 59:                          # 参数是两项能力的编号，下一只登场时各 +1
             p[HP] = 0
-            S[s, ENTER_BOOST] = 1
+            S[s, ENTER_BOOST] = 100 + 10 * x + y
         elif e == 71:
             p[HP] = 0
             S[s, ENTER_BOOST] = 2
@@ -650,9 +679,9 @@ def enter(P, A, S, SEEN, s, slot):
     if S[s, ENTER_CUT] > 0:
         p[HP] = max(1, p[HP] - p[MHP] // S[s, ENTER_CUT])
         S[s, ENTER_CUT] = 0
-    if S[s, ENTER_BOOST] == 1:
-        add_stage(A[s], 2, 1)
-        add_stage(A[s], 3, 1)
+    if S[s, ENTER_BOOST] >= 100:
+        add_stage(A[s], (S[s, ENTER_BOOST] - 100) // 10, 1)
+        add_stage(A[s], (S[s, ENTER_BOOST] - 100) % 10, 1)
     elif S[s, ENTER_BOOST] == 2:
         A[s, CRITALL] = 2
     S[s, ENTER_BOOST] = 0
@@ -904,10 +933,15 @@ def expert_one(P, A, S, s, mask):
     kill, kv = -1, -1.0
     clr = boost = rest = ctl = gift = -1
     bv = 0.0
+    dot, dv, best = -1, 0.15, 0.0
     for k in range(4):
         if not mask[k]:
             continue
         m = p[MV0 + k]
+        best = max(best, expected_frac(p, a, q, b, m))
+        w = dot_frac(q, b, m)
+        if w > dv and MOVES[m, M_POW] < 60:
+            dot, dv = k, w
         f = expected_frac(p, a, q, b, m) * q[MHP] / q[HP]
         if f >= 1.0:
             v = (10.0 if MOVES[m, M_PRI] > 0 and not fast else 0.0) + MOVES[m, M_ACC] / 100.0
@@ -939,6 +973,8 @@ def expert_one(P, A, S, s, mask):
         return clr
     if gift >= 0 and bench and (fast or inc < 1.0) and (hp < 0.4 or inc >= 0.6 or r < 0.3):
         return gift
+    if dot >= 0 and (inc < 1.0 or fast) and dv > 0.5 * best and r < 0.8:      # 先挂持续扣血再打
+        return dot
     if boost >= 0 and (inc < 0.5 or (inc < 0.95 and fast)) and r < (0.4 if foe_clear else 0.85):
         return boost
     if rest >= 0 and hp < 0.55 and inc < 1.0 and inc * hp < 0.45:

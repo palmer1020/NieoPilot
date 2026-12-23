@@ -88,5 +88,8 @@ def load(path):
         *hd, last = k.split("/")
         for x in hd:
             d = d.setdefault(x, {})
+        want = {"m/w": MFEAT, "c/w": 6 * H + VDIM}.get("/".join(k.split("/")[-2:]))
+        if want and v.shape[0] < want:           # 旧策略少几个新特征：补零，行为不变
+            v = np.concatenate([v, np.zeros((want - v.shape[0], v.shape[1]), v.dtype)])
         d[last] = jnp.asarray(v)
     return out

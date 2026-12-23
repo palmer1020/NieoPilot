@@ -18,6 +18,8 @@ BY_NAME = {p["name"]: i for i, p in enumerate(PETS)}
 _SETS = json.loads((Path(__file__).parent / "data" / "ladder_sets.json").read_text(encoding="utf-8"))
 LADDER = np.array([n in _SETS["sets"] or n in _SETS["部分"] for n in NAME])   # 天梯录像里真有人用、配招可靠的精灵
 
+REAL = np.array([[BY_NAME[n] for n in t] for t in _SETS["阵容"]])                    # 录像里的整套阵容
+
 
 def pet_row(i: int, moves: list[int] | None = None) -> np.ndarray:
     p = PETS[i]
