@@ -1,0 +1,5 @@
+# 只有 pvp_sim 用，主程序不需要
+numpy
+numba
+jax
+optax
