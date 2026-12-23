@@ -122,3 +122,61 @@ def test_hidden_info():
     assert p[:, 6, 0].all() and not p[:, 7:].any()          # 对方只看到首发
     assert not p[:, 6, 1 + env.PFEAT:].any()                # 没用过的技能看不到
     assert b.obs(0, full=True)[0][:, 6:, 0].all()
+
+
+# ---- 正式服截图核对过的数值（pvp_sim/CALIBRATION.md）---------------------------
+def rolls(up_atk=0, up_def=0, crit=1.0, burn=1.0, base=1.0):
+    """同一招在不同强化/暴击/烧伤下的伤害区间，base = 0 级时的最高伤害。"""
+    m = base * E.stage_mult(up_atk) / E.stage_mult(up_def) * (E.CRIT_MULT if crit > 1 else 1) * burn
+    return m * 217 / 255, m
+
+
+@pytest.mark.parametrize("group", [
+    # (对方特防级数, 暴击, 烧伤减半, 实际伤害)；鱼龙王 滔天龙汲水 → 炽翼蝶
+    [(0, 1, 1, 2092), (3, 1, 1, 894), (6, 1, .5, 276), (3, 1, .5, 391), (4, 2, .5, 664)],
+    # 炽翼蝶 真红爆炎 → 鱼龙王，不含可能受降特防影响的那次暴击
+    [(2, 1, 1, 87), (4, 1, 1, 64), (6, 1, 1, 46)],
+])
+def test_real_battle_damage_fits_one_base(group):
+    ok = [b for b in np.arange(100, 3000, .5)
+          if all(rolls(0, d, c, br, b)[0] - 1 <= x <= rolls(0, d, c, br, b)[1] + 1 for d, c, br, x in group)]
+    assert ok
+
+
+def test_burn_ticks_like_real_battle():
+    # 实战：对方后手烧伤（剩 3），之后两回合各掉 1/8，第三回合不掉；鱼龙王 420 体力每次掉 52
+    b = duel("鱼龙王", "亨姆")
+    b.P[..., E.PP0:E.PP3 + 1] = 0
+    b.P[0, 0, 0, E.HP] = b.P[0, 0, 0, E.MHP] = 420
+    b.A[0, 0, E.BRN] = 3
+    seen = []
+    for _ in range(3):
+        b.step(np.array([[10, 10]]))
+        seen.append(int(b.P[0, 0, 0, E.HP]))
+    assert seen == [368, 316, 316]
+
+
+def test_fatigue_costs_three_actions_when_hit_first():
+    b = duel("该隐", "亨姆", ["灵魂干涉"], ["巨石坠落"])
+    b.P[0, 0, 0, E.SPE] = 999
+    b.P[0, 0, 0, E.HP] = b.P[0, 0, 0, E.MHP] = 9999
+    b.A[0, 0, E.MUST] = 1
+    pp = b.P[0, 1, 0, E.PP0]
+    used = []
+    for a in (0, 10, 10, 10):
+        b.step(np.array([[a, 0]]))
+        used.append(int(pp - b.P[0, 1, 0, E.PP0]))
+    assert used == [0, 0, 0, 1]
+
+
+def test_fixed_damage_survives_switch_and_pauses_on_miss():
+    b = env.Batch(1, lambda k: teams.random_teams(np.random.default_rng(3), 2).reshape(1, 2, 6), 0)
+    b.P[..., E.PP0:E.PP3 + 1] = 0
+    b.A[0, 0, E.FIXD], b.A[0, 0, E.FIXDX] = 5, 25
+    b.step(np.array([[6, 10]]))
+    assert b.P[0, 0, 2, E.HP] == b.P[0, 0, 2, E.MHP] - 25 and b.A[0, 0, E.FIXD] == 4
+    m = move("巨石坠落")
+    b.P[0, 1, 0, E.MV0], b.P[0, 1, 0, E.PP0] = m, 5
+    b.A[0, 0, E.PHMISS] = b.A[0, 0, E.SPMISS] = 5       # 对方必定打空
+    b.step(np.array([[10, 0]]))
+    assert b.P[0, 0, 2, E.HP] == b.P[0, 0, 2, E.MHP] - 25 and b.A[0, 0, E.FIXD] == 4

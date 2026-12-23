@@ -3,7 +3,8 @@
 规则来源：游玩须知 7.x / 16.4.3（先制、速度、能力等级、控制命中、1/24 暴击、连用限制、50 回合判定）；
 伤害公式与 core/damage_calc.py 一致；技能效果编号对照一个开源怀旧服的说明和游戏自带提示。
 没做的冷门效果（各只有 1–3 个技能用到）：51 69 73 82 91 103 104 110 545 609 80010。
-没有实战核对过的数值都集中在 RULES，校准时只改这里。
+12-23 用正式服岚岚/双塔的连续截图核对过（PVE，细节见 pvp_sim/CALIBRATION.md）：暴击 2 倍、能力等级倍率、
+烧伤每回合 1/8 且攻击减半、异常按「自己出手时」扣回合、疲惫、效果 60 的定额伤害。其余仍待核对。
 """
 from __future__ import annotations
 
@@ -15,11 +16,11 @@ import numpy as np
 
 DATA = json.loads((Path(__file__).parent / "data" / "pvp_data.json").read_text(encoding="utf-8"))
 
-# ---- 待实战校准的数值 -------------------------------------------------------
-CRIT_MULT = 2.0          # 工具箱 2 倍；某怀旧服写 1.5 倍
-STATUS_MIN, STATUS_MAX = 2, 3   # 麻痹/睡眠/中毒/烧伤/冻伤/石化 持续回合
+# ---- 校准时改这里（✓ = 实战核对过）------------------------------------------
+CRIT_MULT = 2.0          # ✓
+STATUS_MIN, STATUS_MAX = 2, 3   # 烧伤 ✓；麻痹/睡眠/中毒/冻伤/石化按同样处理，未核对
 FEAR_TURNS = 1           # 害怕
-DOT_DIV = 8              # 中毒/烧伤/冻伤/寄生 每回合 1/8
+DOT_DIV = 8              # 烧伤 ✓（向下取整）；中毒/冻伤/寄生未核对
 PUNISH_PER_STAGE = 20    # 效果 35：对方每级强化加多少威力
 MAX_TURNS = 50
 
@@ -66,7 +67,7 @@ SAMEDEF = 57
 TIMERS = np.array([CRIT1, CRITALL, PHALF, SHALF, NOSTAT, NODROP, EVADE, ENDURE, DMGUP, DMGDN, REFL, MUST,
                    ELUP, FIREDN, DRAINT, PHMISS, STMISS, SPMISS, TYPT, TBOOST, HITST, FIRSTT, SAMEDEF], np.int64)
 SF = 8  # 每方的持久信息
-FAILCNT, FAILKIND, LASTDMG, SEEN_CRIT2, ACTED, ENTER_CUT, ENTER_BOOST, _S7 = range(SF)
+FAILCNT, FAILKIND, LASTDMG, SEEN_CRIT2, ACTED, ENTER_CUT, ENTER_BOOST, MISSED = range(SF)
 NACT = 11   # 0-3 技能，4-9 换到第 i 只，10 等待（对方补位时）
 
 nj = nb.njit(cache=True, fastmath=False)
@@ -91,8 +92,10 @@ def acc_mult(k):
 
 @nj
 def clear_active(a, slot):
+    fx, fxx = a[FIXD], a[FIXDX]     # 效果 60 的定额伤害换精灵后仍在（实战见过传给第三只）
     a[:] = 0
     a[SLOT] = slot
+    a[FIXD], a[FIXDX] = fx, fxx
 
 
 @nj
@@ -223,6 +226,7 @@ def use_move(P, A, S, s, k, first):
     p, a = P[s, A[s, SLOT]], A[s]
     q, b = P[o, A[o, SLOT]], A[o]
     S[s, ACTED] = 1
+    S[s, MISSED] = 0
     # 不能行动的状态：每次本该出手时扣 1 回合
     stuck = False
     for z in (FTG, PAR, FEAR, SLP, STONE):
@@ -253,6 +257,7 @@ def use_move(P, A, S, s, k, first):
     foe = MOVES[m, M_FOE] == 1
     # ---- 命中
     if limited and kind == 2:
+        S[s, MISSED] = 1
         return
     acc = MOVES[m, M_ACC] / 100.0
     am = acc_mult(a[ST + 5])
@@ -276,6 +281,7 @@ def use_move(P, A, S, s, k, first):
         return
     if np.random.random() >= hit:
         a[COMBO] = 0
+        S[s, MISSED] = 1
         for j in range(NE):
             if EFFS[m, j, 0] == 72:
                 p[HP] = 0
@@ -470,7 +476,7 @@ def use_move(P, A, S, s, k, first):
                 put_status(b, STONE, 0)
         elif e == 22:
             if rnd < x:
-                put_status(b, FTG, y)
+                put_status(b, FTG, y + 1)      # 「疲惫 2 回合」当回合先扣一次，后手方共 3 次不能动
         elif e == 20:
             if rnd < x:
                 a[FTG] = max(a[FTG], y)
@@ -655,22 +661,31 @@ def enter(P, A, S, SEEN, s, slot):
 
 
 @nj
-def end_turn(P, A):
+def dot_slot(A, s, dot):
+    """轮到自己出手后，中毒/烧伤/冻伤各扣 1 回合；还有剩的回合末才掉血（所以刚好扣到 0 的那回合不掉血）。"""
+    a = A[s]
+    for z in (PSN, BRN, FRZ):
+        if a[z] > 0:
+            a[z] -= 1
+            if a[z] > 0:
+                dot[s] += 1
+
+
+@nj
+def end_turn(P, A, S, dot):
     for s in range(2):
         a, p = A[s], P[s, A[s, SLOT]]
         b, q = A[1 - s], P[1 - s, A[1 - s, SLOT]]
         if p[HP] <= 0:
             continue
-        for z in (PSN, BRN, FRZ):
-            if a[z] > 0:
-                a[z] -= 1
-                p[HP] = max(0, p[HP] - p[MHP] // DOT_DIV)
+        for _ in range(dot[s]):
+            p[HP] = max(0, p[HP] - p[MHP] // DOT_DIV)
         if a[SEED] > 0:
             a[SEED] -= 1
             d = min(p[HP], p[MHP] // DOT_DIV)
             p[HP] -= d
             heal(q, d)
-        if a[FIXD] > 0:
+        if a[FIXD] > 0 and S[1 - s, MISSED] == 0:     # 施加方这回合打空就不掉血、也不扣次数
             a[FIXD] -= 1
             p[HP] = max(0, p[HP] - a[FIXDX])
         if a[REGEN] > 0:
@@ -735,6 +750,7 @@ def step_one(P, A, S, G, SEEN, MSEEN, a0, a1):
         return False, 0
     S[:, LASTDMG] = 0
     S[:, ACTED] = 0
+    S[:, MISSED] = 0
     # 换精灵先于技能
     for s in range(2):
         if 4 <= acts[s] < 10:
@@ -754,13 +770,16 @@ def step_one(P, A, S, G, SEEN, MSEEN, a0, a1):
         f = np.random.randint(0, 2)
     else:
         f = 0 if pr[0] > pr[1] else 1
+    dot = np.zeros(2, np.int64)
     for n in range(2):
         s = f if n == 0 else 1 - f
         if acts[s] < 4 and P[s, A[s, SLOT], HP] > 0:
             use_move(P, A, S, s, acts[s], n == 0)
         else:
             S[s, FAILCNT] = 0
-    end_turn(P, A)
+        if acts[s] < 4 or acts[s] == 10:      # 换精灵的一方本回合先换完，之后才中的异常留到下回合再扣
+            dot_slot(A, s, dot)
+    end_turn(P, A, S, dot)
     G[0] += 1
     n0, n1 = alive_count(P, 0), alive_count(P, 1)
     if n0 == 0 or n1 == 0:
