@@ -125,6 +125,31 @@ def choose_moves(pet: dict, moves: dict, stab, eff) -> list[int]:
     return pick[:4]
 
 
+def apply_sets(data: dict) -> list[str]:
+    """用天梯玩家录像里抄来的配招和面板覆盖自动挑的那套（data/ladder_sets.json），返回对不上的条目。"""
+    src = json.loads((Path(__file__).parent / "data" / "ladder_sets.json").read_text(encoding="utf-8"))
+    name = {m["id"]: m["name"] for m in data["moves"]}
+    keys = ["体力", "攻击", "防御", "特攻", "特防", "速度"]
+    pets = {p["name"]: p for p in data["pets"]}
+    bad = []
+    for n, s in list(src["sets"].items()) + [(n, dict(moves=m)) for n, m in src["部分"].items()]:
+        if n not in pets:
+            bad.append(n)
+            continue
+        p = pets[n]
+        got = []
+        for m in s["moves"]:
+            ids = [x for x in p["learn"] if name[x] == m]
+            if ids:
+                got.append(ids[0])
+            else:
+                bad.append(f"{n}:{m}")
+        p["moves"] = (got + [m for m in p["moves"] if m not in got])[:4]
+        for k, v in s.get("stats", {}).items():
+            p["stats"][keys.index(k)] = v
+    return bad
+
+
 def main(root: Path) -> None:
     tb = root / "toolbox_data"
     rows = list(csv.reader((tb / "攻击方克制系数.csv").open(encoding="utf-8-sig")))
@@ -185,11 +210,16 @@ def main(root: Path) -> None:
     for p in pets:
         p["learn"] = [m for m in dict.fromkeys(p["learn"]) if m in moves]
     OUT.parent.mkdir(exist_ok=True)
-    OUT.write_text(json.dumps(dict(types=tnames, eff=eff, stab=stab, pets=pets,
-                                   moves=[moves[m] for m in sorted(keep)]), ensure_ascii=False,
-                              separators=(",", ":")), encoding="utf-8")
+    data = dict(types=tnames, eff=eff, stab=stab, pets=pets, moves=[moves[m] for m in sorted(keep)])
+    print("天梯配招对不上：", apply_sets(data))
+    OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"精灵 {len(pets)} 只，技能 {len(keep)} 个，属性 {len(tnames) - 1} 种，跳过 {skipped}")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    if sys.argv[1] == "--sets":     # 只把天梯配招写进现成的 pvp_data.json
+        d = json.loads(OUT.read_text(encoding="utf-8"))
+        print("天梯配招对不上：", apply_sets(d))
+        OUT.write_text(json.dumps(d, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    else:
+        main(Path(sys.argv[1]))

@@ -1,6 +1,9 @@
 """阵容：按星数上限和「同类别只能带一只」组队，并写进模拟器状态。"""
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 
 from . import engine as E
@@ -10,6 +13,10 @@ COST = np.array([p["cost"] for p in PETS])
 CLS = np.array([p["cls"] for p in PETS])
 NAME = [p["name"] for p in PETS]
 BY_NAME = {p["name"]: i for i, p in enumerate(PETS)}
+
+
+_SETS = json.loads((Path(__file__).parent / "data" / "ladder_sets.json").read_text(encoding="utf-8"))
+LADDER = np.array([n in _SETS["sets"] or n in _SETS["部分"] for n in NAME])   # 天梯录像里真有人用、配招可靠的精灵
 
 
 def pet_row(i: int, moves: list[int] | None = None) -> np.ndarray:

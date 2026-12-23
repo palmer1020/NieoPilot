@@ -173,6 +173,11 @@ class Batch:
         E.greedy_batch(self.P, self.A, side, self.mask, out)
         return out
 
+    def expert(self, side):
+        out = np.zeros(self.n, np.int64)
+        E.expert_batch(self.P, self.A, self.S, side, self.mask, out)
+        return out
+
     def random(self, side):
         out = np.zeros(self.n, np.int64)
         E.random_batch(self.mask, side, out)

@@ -180,3 +180,44 @@ def test_fixed_damage_survives_switch_and_pauses_on_miss():
     b.A[0, 0, E.PHMISS] = b.A[0, 0, E.SPMISS] = 5       # 对方必定打空
     b.step(np.array([[10, 0]]))
     assert b.P[0, 0, 2, E.HP] == b.P[0, 0, 2, E.MHP] - 25 and b.A[0, 0, E.FIXD] == 4
+
+
+def test_peak_self_ko_lead_like_real_battle():
+    # 12-24 巅峰 5 场都一样：尤纳斯先手灵魂附体，亨姆那回合打不出来；补位的刹洛眼特攻、特防上升
+    t = np.full((1, 2, 6), -1)
+    t[0, 0, :2] = teams.BY_NAME["尤纳斯"], teams.BY_NAME["刹洛眼"]
+    t[0, 1, 0] = teams.BY_NAME["亨姆"]
+    b = env.Batch(1, lambda k: t, 0)
+    b.P[0, 0, 0, E.MV0], b.P[0, 0, 0, E.PP0] = move("灵魂附体"), 1
+    foe = b.P[0, 1, 0, E.HP]
+    b.step(np.array([[0, 0]]))
+    assert b.P[0, 0, 0, E.HP] == 0 and b.P[0, 1, 0, E.HP] == foe
+    b.step(np.array([[5, 10]]))
+    assert b.A[0, 0, E.SLOT] == 1
+    st = b.A[0, 0, E.ST:E.ST + 6]
+    assert st[2] > 0 and st[3] > 0 and st[[0, 1, 4, 5]].sum() == 0
+
+
+def test_peak_damage_spread_fits_formula():
+    # 5 场最后一击「疯狂射线」：对方剩 169/188/180/158/184，血条量出满血约 385，用计算器公式能同时解释
+    left = [169, 188, 180, 158, 184]
+    assert any(all(hp - x in damage_rolls(100, 120, 319, d, atk_up=1) for x in left)
+               for hp in range(383, 388) for d in range(203, 318))
+
+
+def test_ladder_sets_are_loaded():
+    p = teams.PETS[teams.BY_NAME["朵拉格"]]
+    names = [E.MOVE_NAME[E.MIDX[m]] for m in p["moves"]]
+    assert names == ["青龙的震怒", "水之龙息", "暗涌突袭", "真龙闪"] and p["stats"][5] == 241
+    assert teams.LADDER.sum() >= 45
+
+
+def test_expert_clears_boost_and_finishes_with_priority():
+    # 对方强化满 2 级、自己不会被一下打死：卡其沙用浓缩汁液消强
+    b = duel("卡其沙", "尤纳斯", ["栖息", "剧毒喷射", "油性皮肤", "浓缩汁液"], ["心灵震爆"] * 4)
+    b.A[0, 1, E.ST + 2] = 2
+    assert b.expert(0)[0] == 3
+    # 比对方慢，但先制招能收掉残血
+    b = duel("泰勒斯", "尤纳斯", ["破空裂击", "闪光一击"], ["黑暗之门"] * 4)
+    b.P[0, 1, 0, E.HP] = 5
+    assert b.P[0, 0, 0, E.SPE] < b.P[0, 1, 0, E.SPE] and b.expert(0)[0] == 1

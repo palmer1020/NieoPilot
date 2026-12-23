@@ -27,23 +27,27 @@ def sampler(rng, cap):
 class TeamPool:
     """预先抽一大批合法阵容，重置时直接取，避免拒绝采样拖慢训练。"""
 
-    def __init__(self, seed, cap, n=60000):
+    def __init__(self, seed, cap, n=60000, ladder=0.7):
+        """ladder: 多少比例的阵容主要由天梯常用精灵组成，其余从全部精灵里均匀抽。"""
         self.rng = np.random.default_rng(seed)
-        self.t = teams.random_teams(self.rng, n, cap)
+        w = np.where(teams.LADDER, 30.0, 1.0)
+        k = int(n * ladder)
+        self.t = np.concatenate([teams.random_teams(self.rng, k, cap, weights=w / w.sum()),
+                                 teams.random_teams(self.rng, n - k, cap)])
 
     def __call__(self, k):
         return self.t[self.rng.integers(0, len(self.t), 2 * k)].reshape(k, 2, 6)
 
 
 def evaluate(p, opp, pool, n=1500, seed=7, key=jax.random.PRNGKey(5)):
-    """双方抽样出招，返回胜率（平局算半场）。opp: 'greedy' / 'random' / 参数。"""
+    """双方抽样出招，返回胜率（平局算半场）。opp: 'greedy' / 'expert' / 'random' / 参数。"""
     b = Batch(n, pool, seed)
     r, fin = np.zeros(n), np.zeros(n, bool)
     for t in range(160):
         key, k1, k2 = jax.random.split(key, 3)
         a0 = np.asarray(net.act(p, k1, *b.obs(0), b.mask[:, 0])[0])
         if isinstance(opp, str):
-            a1 = b.greedy(1) if opp == "greedy" else b.random(1)
+            a1 = getattr(b, opp)(1)
         else:
             a1 = np.asarray(net.act(opp, k2, *b.obs(1), b.mask[:, 1])[0])
         d, rr = b.step(np.stack([a0, a1], 1))
@@ -71,8 +75,8 @@ def loss_fn(p, mb, clip, ent, vc):
     return ((pg - ent * H) * w).sum() / n + vc * vl.mean(), ((H * w).sum() / n, vl.mean())
 
 
-def clone_greedy(p, pool, minutes, n=1024, lr=1e-3, seed=3):
-    """先模仿贪心打法热身，再开始自我对弈，省掉从零乱打的阶段。"""
+def clone(p, pool, minutes, teacher="expert", n=1024, lr=1e-3, seed=3):
+    """先模仿现成打法热身，再开始自我对弈，省掉从零乱打的阶段。"""
     b = Batch(n, pool, seed)
     opt = optax.adam(lr)
     st = opt.init(p)
@@ -88,7 +92,7 @@ def clone_greedy(p, pool, minutes, n=1024, lr=1e-3, seed=3):
     t0 = time.time()
     x = 0.0
     while time.time() - t0 < minutes * 60:
-        a0, a1 = b.greedy(0), b.greedy(1)
+        a0, a1 = getattr(b, teacher)(0), getattr(b, teacher)(1)
         for s, y in ((0, a0), (1, a1)):
             p, st, x = upd(p, st, *b.obs(s), b.mask[:, s], y)
         rnd = np.random.random((n, 2)) < 0.15               # 掺点随机，见到更多局面
@@ -110,9 +114,11 @@ def main():
     ap.add_argument("--lam", type=float, default=0.9)
     ap.add_argument("--shape", type=float, default=0.5)
     ap.add_argument("--old", type=float, default=0.25)      # 对历史快照的对局比例
+    ap.add_argument("--expert", type=float, default=0)      # 对「照天梯打法写的对手」的对局比例
     ap.add_argument("--eval_every", type=int, default=25)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--clone", type=float, default=0)       # 先模仿贪心打法几分钟
+    ap.add_argument("--clone", type=float, default=0)       # 先模仿 teacher 几分钟
+    ap.add_argument("--teacher", default="expert")
     ap.add_argument("--init", default="")
     ap.add_argument("--out", default="pvp_sim/runs/v1")
     a = ap.parse_args()
@@ -122,8 +128,8 @@ def main():
     b = Batch(a.envs, pool, a.seed)
     p = net.load(a.init) if a.init else net.init(a.seed)
     if a.clone:
-        p = clone_greedy(p, pool, a.clone)
-        print("after clone", evaluate(p, "greedy", evalpool, 1500), flush=True)
+        p = clone(p, pool, a.clone, a.teacher)
+        print("after clone", evaluate(p, a.teacher, evalpool, 1500), flush=True)
     opt = optax.chain(optax.clip_by_global_norm(0.5), optax.inject_hyperparams(optax.adam)(learning_rate=a.lr, eps=1e-5))
     os_ = opt.init(p)
 
@@ -135,6 +141,7 @@ def main():
 
     n, T = a.envs, a.horizon
     nold = int(n * a.old)
+    nexp = nold + int(n * a.expert)
     snaps = [p]
     key = jax.random.PRNGKey(a.seed)
     rng = np.random.default_rng(a.seed)
@@ -159,9 +166,11 @@ def main():
             ac, lp = map(np.array, net.act(p, k1, pets, vol, mask))
             if nold:
                 ac[n:n + nold] = np.asarray(net.act(old, k2, pets[n:n + nold], vol[n:n + nold], mask[n:n + nold])[0])
+            if nexp > nold:
+                ac[n + nold:n + nexp] = b.expert(1)[nold:nexp]
             v = np.asarray(net.value_jit(p, full, vol))
             w = (mask.sum(1) > 1).astype(np.float32)        # 只有一个合法动作的步不算策略损失
-            w[n:n + nold] = 0
+            w[n:n + nexp] = 0
             d, r = b.step(np.stack([ac[:n], ac[n:]], 1))
             np2 = np.where(d, 0.0, b.pot())
             rew = r * d + a.shape * (a.gamma * np2 - pot)
@@ -200,13 +209,14 @@ def main():
         if it % a.eval_every == 0:
             row = dict(it=it, min=round((time.time() - t0) / 60, 2), turns=steps, ent=round(float(aux[0]), 3),
                        vloss=round(float(aux[1]), 3), greedy=evaluate(p, "greedy", evalpool, 800),
+                       expert=evaluate(p, "expert", evalpool, 800),
                        first=evaluate(p, snaps[0], evalpool, 800))
             log.append(row)
             print(json.dumps(row), flush=True)
             net.save(out / "policy.npz", p)
             (out / "log.json").write_text(json.dumps(log))
     net.save(out / "policy.npz", p)
-    fin = dict(turns=steps, greedy=evaluate(p, "greedy", evalpool, 4000), random=evaluate(p, "random", evalpool, 2000))
+    fin = dict(turns=steps, greedy=evaluate(p, "greedy", evalpool, 4000), expert=evaluate(p, "expert", evalpool, 4000), random=evaluate(p, "random", evalpool, 2000))
     print("final", json.dumps(fin), flush=True)
     (out / "log.json").write_text(json.dumps(log + [dict(final=fin)]))
 

@@ -48,11 +48,11 @@ def nash(M, iters=20000):
     return avg / avg.sum()
 
 
-def mutate(rng, t, cap):
+def mutate(rng, t, cap, allow):
     while True:
         x = t.copy()
         for i in rng.choice(6, rng.integers(1, 3), replace=False):
-            x[i] = rng.integers(len(teams.PETS))
+            x[i] = rng.choice(allow)
         if rng.random() < 0.3:
             i, j = rng.choice(6, 2, replace=False)
             x[i], x[j] = x[j], x[i]
@@ -68,6 +68,7 @@ def main():
     ap.add_argument("--start", type=int, default=16)
     ap.add_argument("--cand", type=int, default=64)
     ap.add_argument("--games", type=int, default=32)
+    ap.add_argument("--all", action="store_true")     # 默认只用配招可靠的天梯精灵，加上则全部精灵都能选
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out", default="")
     a = ap.parse_args()
@@ -76,7 +77,9 @@ def main():
     key = jax.random.PRNGKey(a.seed)
     B = 2048
     # 起始池：随机阵容先海选
-    c = teams.random_teams(rng, 256, a.cap)
+    w = np.ones(len(teams.PETS)) if a.all else teams.LADDER.astype(float)
+    allow = np.nonzero(w)[0]
+    c = teams.random_teams(rng, 256, a.cap, weights=w / w.sum())
     s = np.zeros(256)
     for k in range(3):
         key, kk = jax.random.split(key)
@@ -111,7 +114,7 @@ def main():
             break
         # 找能打赢当前均衡的新阵容：先粗筛再复赛，避免只是运气好
         base = [pool[i] for i in rng.choice(n, a.cand, p=x)]
-        cand = np.array([mutate(rng, t, a.cap) for t in base])
+        cand = np.array([mutate(rng, t, a.cap, allow) for t in base])
         key, k1, k2 = jax.random.split(key, 3)
         g = B // a.cand
         s1 = play(p, np.repeat(cand, g, 0), P[rng.choice(n, B, p=x)], int(rng.integers(1 << 30)), k1).reshape(-1, g).mean(1)

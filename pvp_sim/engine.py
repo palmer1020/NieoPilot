@@ -4,7 +4,7 @@
 伤害公式与 core/damage_calc.py 一致；技能效果编号对照一个开源怀旧服的说明和游戏自带提示。
 没做的冷门效果（各只有 1–3 个技能用到）：51 69 73 82 91 103 104 110 545 609 80010。
 12-23 用正式服岚岚/双塔的连续截图核对过（PVE，细节见 pvp_sim/CALIBRATION.md）：暴击 2 倍、能力等级倍率、
-烧伤每回合 1/8 且攻击减半、异常按「自己出手时」扣回合、疲惫、效果 60 的定额伤害。其余仍待核对。
+烧伤每回合 1/8 且攻击减半、异常按「自己出手时」扣回合、疲惫、效果 60 的定额伤害。其余仍待核对。12-24 又用 5 场巅峰录图核对了先手自爆、随机幅度；配招取自天梯录像（data/ladder_sets.json）。
 """
 from __future__ import annotations
 
@@ -857,3 +857,114 @@ def random_batch(mask, side, out):
                 c += 1
                 if np.random.random() * c < 1.0:
                     out[i] = k
+
+
+@nj
+def _has(m, e0, e1=-1):
+    for j in range(NE):
+        if EFFS[m, j, 0] == e0 or (e1 >= 0 and EFFS[m, j, 0] == e1):
+            return True
+    return False
+
+
+@nj
+def _threat(p, a, q, b):
+    """p 方最狠的一招大概打掉 q 当前剩余体力的几成。"""
+    v = 0.0
+    if q[HP] <= 0:
+        return v
+    for k in range(4):
+        if p[MV0 + k] > 0 and p[PP0 + k] > 0:
+            v = max(v, expected_frac(p, a, q, b, p[MV0 + k]))
+    return v * q[MHP] / q[HP]
+
+
+@nj
+def expert_one(P, A, S, s, mask):
+    """照天梯录像写的对手：先手收割、起跳强化、消强、自爆送强化、回血、控制、按克制换宠；都不合适时按 greedy_one。"""
+    o = 1 - s
+    if mask[10] and not mask[:4].any():
+        return 10
+    p, a = P[s, A[s, SLOT]], A[s]
+    q, b = P[o, A[o, SLOT]], A[o]
+    if p[HP] <= 0 or q[HP] <= 0:
+        return greedy_one(P, A, s, mask)
+    inc = _threat(q, b, p, a)
+    hp = p[HP] / p[MHP]
+    fast = p[SPE] * stage_mult(a[ST + 4]) > q[SPE] * stage_mult(b[ST + 4])
+    foe_up = 0
+    for i in range(6):
+        foe_up += max(0, b[ST + i])
+    foe_clear = False
+    for k in range(4):
+        m = q[MV0 + k]
+        if m > 0 and q[PP0 + k] > 0 and _has(m, 33, 85):
+            foe_clear = True
+    bench = alive_count(P, s) > 1
+    kill, kv = -1, -1.0
+    clr = boost = rest = ctl = gift = -1
+    bv = 0.0
+    for k in range(4):
+        if not mask[k]:
+            continue
+        m = p[MV0 + k]
+        f = expected_frac(p, a, q, b, m) * q[MHP] / q[HP]
+        if f >= 1.0:
+            v = (10.0 if MOVES[m, M_PRI] > 0 and not fast else 0.0) + MOVES[m, M_ACC] / 100.0
+            if v > kv:
+                kill, kv = k, v
+        if _has(m, 33, 85):
+            clr = k
+        if _has(m, 59, 71):
+            gift = k
+        if MOVES[m, M_CAT] != 4:
+            continue
+        if _has(m, 43, 1635):
+            rest = k
+        if MOVES[m, M_CTL] == 1 or _has(m, 10, 15) or _has(m, 16, 22) or _has(m, 94):
+            ctl = k
+        g = 0.0
+        for j in range(NE):
+            if EFFS[m, j, 0] == 4 and EFFS[m, j, 3] > 0 and a[ST + EFFS[m, j, 1]] < 2:
+                i = EFFS[m, j, 1]
+                w = 1.0 if i in (0, 2) else (0.8 if i == 4 and not fast else 0.4)
+                g += w * EFFS[m, j, 3] * EFFS[m, j, 2] / 100.0
+        if g > bv:
+            boost, bv = k, g
+    first_k = kill >= 0 and (fast or MOVES[p[MV0 + kill], M_PRI] > 0)
+    if first_k or (kill >= 0 and inc < 1.0):
+        return kill
+    r = np.random.random()
+    if clr >= 0 and foe_up >= 2 and (inc < 1.0 or fast):
+        return clr
+    if gift >= 0 and bench and (fast or inc < 1.0) and (hp < 0.4 or inc >= 0.6 or r < 0.3):
+        return gift
+    if boost >= 0 and (inc < 0.5 or (inc < 0.95 and fast)) and r < (0.4 if foe_clear else 0.85):
+        return boost
+    if rest >= 0 and hp < 0.55 and inc < 1.0 and inc * hp < 0.45:
+        return rest
+    if ctl >= 0 and not has_status(b) and S[s, FAILCNT] == 0 and (inc < 1.0 or fast) and r < 0.6:
+        return ctl
+    if (inc >= 1.0 or foe_up >= 3) and bench and r < 0.7:      # 站着必死：换一只扛得住又打得动的
+        fresh = np.zeros(AF, np.int32)
+        sb, sv = -1, 0.15
+        for i in range(6):
+            if mask[4 + i]:
+                c = P[s, i]
+                v = min(_threat(c, fresh, q, b), 1.0) - _threat(q, b, c, fresh)
+                for k in range(4):
+                    if c[MV0 + k] > 0 and foe_up >= 2 and _has(c[MV0 + k], 33, 85):
+                        v += 0.6
+                if v > sv:
+                    sb, sv = 4 + i, v
+        if sb >= 0:
+            return sb
+    if kill >= 0:
+        return kill
+    return greedy_one(P, A, s, mask)
+
+
+@nb.njit(cache=True, parallel=True)
+def expert_batch(P, A, S, side, mask, out):
+    for i in nb.prange(P.shape[0]):
+        out[i] = expert_one(P[i], A[i], S[i], side, mask[i, side])
