@@ -8,13 +8,18 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import tempfile
 from pathlib import Path
 
 import numba as nb
 import numpy as np
 
-DATA = json.loads((Path(__file__).parent / "data" / "pvp_data.json").read_text(encoding="utf-8"))
+_RAW = (Path(__file__).parent / "data" / "pvp_data.json").read_bytes()
+DATA = json.loads(_RAW)
+# numba 把技能表编进机器码缓存，换了数据还用旧缓存会读越界，所以缓存目录跟着数据走
+nb.config.CACHE_DIR = str(Path(tempfile.gettempdir()) / f"pvp_sim_{hashlib.md5(_RAW).hexdigest()[:10]}")
 
 # ---- 校准时改这里（✓ = 实战核对过）------------------------------------------
 CRIT_MULT = 2.0          # ✓

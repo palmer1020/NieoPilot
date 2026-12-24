@@ -33,10 +33,10 @@ class TeamPool:
         self.rng = np.random.default_rng(seed)
         w = np.where(teams.LADDER, 30.0, 1.0)
         k = int(n * ladder)
-        ext = []                                         # 真实整套阵容和它换一两只的变体，占一成
-        while len(ext) < n // 10:
-            ext.append(mutate(self.rng, teams.REAL[len(ext) % len(teams.REAL)], cap, np.nonzero(teams.LADDER)[0]))
-            ext.append(teams.REAL[len(ext) % len(teams.REAL)])
+        ext = []                                         # 真实整套阵容和它换一两只的变体，占四分之一
+        while len(ext) < n // 4:
+            ext.append(mutate(self.rng, teams.REAL[len(ext) // 2 % len(teams.REAL)], cap, np.nonzero(teams.LADDER)[0]))
+            ext.append(teams.REAL[len(ext) // 2 % len(teams.REAL)])
         self.t = np.concatenate([np.array(ext), teams.random_teams(self.rng, k, cap, weights=w / w.sum()),
                                  teams.random_teams(self.rng, n - k, cap)])
 

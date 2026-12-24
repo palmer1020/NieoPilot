@@ -34,6 +34,7 @@ NATURE = {  # 性格 -> (加成项, 减少项)；0攻 1防 2特攻 3特防 4速
     "无虑": (1, 3), "悠闲": (1, 4), "保守": (2, 0), "稳重": (2, 1), "马虎": (2, 3), "冷静": (2, 4),
     "沉着": (3, 0), "温顺": (3, 1), "慎重": (3, 2), "狂妄": (3, 4), "胆小": (4, 0), "急躁": (4, 1),
     "开朗": (4, 2), "天真": (4, 3)}
+EXTRA_LEARN = {70: [10825, 20364]}   # 学习表里没有、要打活动才学到的：雷伊 雷神天明闪、雷神觉醒
 EVK = ["atk", "def", "satk", "sdef", "sp"]
 BASEK = ["Atk", "Def", "SpAtk", "SpDef", "Spd"]
 
@@ -162,6 +163,7 @@ def main(root: Path) -> None:
     pets, used, skipped = [], set(), []
     for pid, s in sheet.items():
         p = xp[int(pid)]
+        used.update(EXTRA_LEARN.get(int(pid), ()))
         for m in p.iter("Move"):
             if int(m.get("ID")) in raw:
                 used.add(int(m.get("ID")))
@@ -200,7 +202,7 @@ def main(root: Path) -> None:
             st.append(stat(int(p.get(b)), 31, ev.get(k, 0), nat))
         pet = dict(id=int(pid), name=p.get("DefName"), cost=pj[pid]["cost"], cls=pj[pid]["petClass"],
                    type=tid[int(p.get("Type"))], stats=st, trait="" if s["trait"] == "-" else s["trait"],
-                   learn=[int(m.get("ID")) for m in p.iter("Move")])
+                   learn=[int(m.get("ID")) for m in p.iter("Move")] + EXTRA_LEARN.get(int(pid), []))
         if not 0 <= pet["cost"] < 100:
             skipped.append(pet["name"])
             continue

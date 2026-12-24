@@ -236,3 +236,22 @@ def test_old_policy_still_loads():
     import jax
     b = duel("巴斯特", "鲁斯王")
     net.act(net.load("pvp_sim/runs/v1/policy.npz"), jax.random.PRNGKey(0), *b.obs(0), b.mask[:, 0])
+
+
+def test_damage_matches_ladder_video():
+    """排位日记 55 第 6:36 起：双方面板都已知，三次伤害应落在 217–255 的随机幅度里。"""
+    pets = E.DATA["pets"]
+
+    def span(a, move, b, power):
+        p, q = pets[teams.BY_NAME[a]], pets[teams.BY_NAME[b]]
+        m = next(m for m in E.DATA["moves"] if m["name"] == move and m["id"] in p["learn"])
+        x, y = (1, 2) if m["cat"] == 1 else (3, 4)
+        mod = E.DATA["eff"][m["type"]][q["type"]] * E.DATA["stab"][m["type"]][p["type"]]
+        return [E.raw_damage(float(power), p["stats"][x], q["stats"][y], mod, r) for r in (217.0, 255.0)]
+
+    lo, hi = span("秘境卡鲁耶克", "异界幻象", "魔焰猩猩", 155)
+    assert lo <= 337 <= hi and pets[teams.BY_NAME["魔焰猩猩"]]["stats"][0] == 382
+    lo, hi = span("魔焰猩猩", "不灭之火", "秘境卡鲁耶克", 150)
+    assert lo <= 263 <= hi
+    lo, hi = span("魔焰猩猩", "音速火拳", "秘境卡鲁耶克", 70)
+    assert lo <= 96 <= hi
