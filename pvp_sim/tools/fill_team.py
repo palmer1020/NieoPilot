@@ -25,6 +25,12 @@ def linked(t) -> bool:
     return bool(((weak == 0) | ((res > 0) & (weak <= res + 1))).all())
 
 
+def covered(m, j) -> bool:
+    """每个怕的系至少一只能接，第 j 个系至少两只能接、且怕它的不超过三只。"""
+    weak, res = (m > 1).sum(0), (m < 1).sum(0)
+    return bool(((weak == 0) | (res > 0)).all() and res[j] >= 2 and weak[j] <= 3)
+
+
 def score(p, T, games, seed, foes=None):
     """每套对每个真实阵容各打 games 局，返回 (AI 开, 陪练开) 的胜率表 [2, 阵容, 对手]。"""
     foes = teams.REAL if foes is None else foes
@@ -48,6 +54,8 @@ def main():
     ap.add_argument("--keep", nargs="+", required=True)
     ap.add_argument("--cap", type=int, default=32)
     ap.add_argument("--start", type=int, default=1500)
+    ap.add_argument("--least", type=int, default=0)      # 总星数下限，默认上限减 2
+    ap.add_argument("--double", default="")              # 这个系至少要两只能接；其余怕的系至少一只
     ap.add_argument("--link", action="store_true")       # 只留属性上能互相接应的组合
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -56,7 +64,10 @@ def main():
     keep = [teams.BY_NAME[x] for x in a.keep]
     pool = [i for i in np.nonzero(teams.LADDER)[0] if i not in keep]
     allc = [c for c in itertools.combinations(pool, 6 - len(keep))
-            if a.cap - 2 <= teams.COST[list(c) + keep].sum() and teams.legal(keep + list(c), a.cap)]
+            if (a.least or a.cap - 2) <= teams.COST[list(c) + keep].sum() and teams.legal(keep + list(c), a.cap)]
+    if a.double:
+        j = teams.E.DATA["types"].index(a.double) - 1
+        allc = [c for c in allc if covered(TY[keep + list(c)], j)]
     if a.link:
         allc = [c for c in allc if linked(keep + list(c))]
     print("合法组合", len(allc), flush=True)
