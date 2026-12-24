@@ -85,6 +85,7 @@ def main():
         key, kk = jax.random.split(key)
         s += play(p, np.repeat(c, 8, 0), c[rng.integers(0, 256, B)], int(rng.integers(1 << 30)), kk).reshape(256, 8).mean(1)
     pool = [c[i] for i in np.argsort(-s)[:a.start]]
+    pool += [t for t in teams.REAL if teams.legal(t, a.cap)]     # 录像里的真实阵容也进池子，选出来的要打得过它们
     W = np.zeros((0, 0))
     N = np.zeros((0, 0))
     t0 = time.time()
