@@ -69,3 +69,4 @@ core/test
 pilot/local.json
 STOP_*
 SOFT_STOP_*
+logs/

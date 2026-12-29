@@ -4,7 +4,7 @@
 
 | 文件夹 | 管什么 |
 |---|---|
-| `base/` | 路径、时间、停止、区域；以后加窗口、截图、点击、游戏日志 |
+| `base/` | 路径、时间、停止、区域、屏幕、多开、窗口、截图、点击、游戏日志，`game.py` 把它们合在一起 |
 | `see/` | 从画面认东西：颜色码、面板、弹框 |
 | `act/` | 登录、走路、背包、关弹框 |
 | `battle/` | 唯一的一套对战 |
@@ -31,8 +31,14 @@ python -m pytest tests/pilot
 
 ## 本机配置
 
-每台电脑不同的东西写在 `pilot/local.json`，它不会被提交：
+每台电脑不同的东西写在 `pilot/local.json`，它不会被提交。三项都可以不写：
 
 ```json
-{"game_path": "C:\\路径\\Nieo.exe"}
+{
+  "game_path": "C:\\路径\\Nieo.exe",
+  "uids": {"main": "大号米米号", "alt": "小号米米号"},
+  "screens": {"main": {"pilot": "\\\\.\\DISPLAY1", "game": "\\\\.\\DISPLAY2"}}
+}
 ```
+
+`uids` 用来在多开时认出哪个窗口是哪个号。`screens` 不写就按屏幕数量自动分。
