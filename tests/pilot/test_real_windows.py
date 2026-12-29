@@ -48,8 +48,19 @@ def test_process_info():
     assert 0 <= time.time() - accounts._process_start(pid) < 3600
 
 
-def test_no_game_is_running():
+def test_no_game_window_is_found_when_the_game_is_closed():
+    """枚举真的窗口，不能把别的程序认成游戏。"""
+    if any(p.lower() in accounts.GAME_EXES for p in _running_programs()):
+        pytest.skip("游戏正开着")
     assert accounts.game_windows() == []
+
+
+def _running_programs():
+    import csv
+    import subprocess
+
+    out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, errors="ignore").stdout
+    return [row[0] for row in csv.reader(out.splitlines()) if row]
 
 
 def test_every_screen_reports_its_own_real_size():
