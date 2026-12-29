@@ -1,7 +1,7 @@
 {
  "ring_taiji.png": {"box": [803, 328, 843, 368], "画面": "基地，NoNo 面板点 F 后的功能环第 1 页，太极图标", "用在": "base_home.ring_open"},
  "ys_title_C.png": {"box": [440, 112, 760, 152], "画面": "元神面板「元神赋形进行中」的标题", "用在": "base_home.ys_C"},
- "ys_x_btn.png": {"box": [862, 125, 912, 165], "画面": "元神面板「进行中」的右上角 X", "用在": "base_home.ys_panel"},
+ "ys_x_btn.png": {"box": [874, 119, 924, 159], "画面": "元神选珠面板的右上角 X", "用在": "base_home.ys_panel"},
  "yuanshen_bead_green.png": {"box": [283, 320, 363, 400], "画面": "元神选珠面板，第 1 格是绿暗紫珠的那一页（旧图约第 40 页）", "用在": "base_home.ys_beads"},
  "yuanshen_bead_purple.png": {"box": [283, 320, 363, 400], "画面": "元神选珠面板第 1 页，第 1 格的紫珠", "用在": "base_home.ys_beads"},
  "yuanshen_bead_pink.png": {"box": null, "画面": "元神选珠面板里的粉珠，以前没截到过；80×80，以所在格中心 (323/443/563/683/803, 360) 裁", "用在": "base_home.ys_beads"},

@@ -140,6 +140,15 @@ def test_yuanshen_done_needs_all_templates(ui, monkeypatch):
     assert not B.ys_A(blank())
 
 
+def test_yuanshen_failure_closes_its_panel(ui, monkeypatch):
+    """认不出状态时面板要关掉，不然挡住后面的孵化。"""
+    monkeypatch.setattr(B, "ys_panel", lambda a: not ui.clicks)
+    assert B._ys_fail("ys_unknown", "认不出") is False
+    assert ui.clicks == [tuple(B.YS["选珠关闭"])]
+    assert B._ys_fail("ys_unknown", "没开") is False      # 没面板就不点
+    assert len(ui.clicks) == 1
+
+
 # ---------- 元神 ----------
 
 @pytest.fixture

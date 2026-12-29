@@ -254,8 +254,11 @@ def _ys_close(xy) -> bool:
 
 
 def _ys_fail(shot: str, why: str) -> bool:
-    D.save(shot)
+    a = D.grab()
+    D.save(shot, a)
     T.note_fail("ys", why, D.say)
+    if ys_panel(a):
+        _ys_close(YS["选珠关闭"])       # 不关会挡住后面的孵化
     return False
 
 
