@@ -7,7 +7,7 @@ from pilot.base.points import point
 from pilot.see.colors import PAL
 from tests.pilot.fake_game import draw_one
 
-BAG1 = ["橄榄", "红", "黄", "洋红", "亮紫", "亮蓝"]
+BAG1 = ["橄榄", "红", "黄", "粉", "亮紫", "亮蓝"]
 
 
 class FakeBag:
@@ -15,7 +15,7 @@ class FakeBag:
 
     def __init__(self, game, following=False):
         self.game, self.open, self.n, self.selected, self.following, self.dialog = game, False, 1, 1, following, False
-        self.pets = {1: list(BAG1), 2: ["红", "洋红", "亮紫", "橄榄", "亮蓝", "黄"]}
+        self.pets = {1: list(BAG1), 2: ["红", "粉", "亮紫", "橄榄", "亮蓝", "黄"]}
         self.recovered = []
         game.on_click = self.press
         self.draw()
@@ -76,7 +76,7 @@ def test_follow_fish(game, was_following):
 
 def test_prep_pets_in_one_opening(game):
     fake = FakeBag(game)
-    fake.pets[1] = ["红", "橄榄", "黄", "洋红", "亮紫", "亮蓝"]
+    fake.pets[1] = ["红", "橄榄", "黄", "粉", "亮紫", "亮蓝"]
     assert bag.prep_pets(bag=1, heal=["斯特尔", "该隐"], lead="斯特尔", follow="鱼龙王")
     assert fake.recovered == [2, 5]
     assert fake.pets[1][0] == "橄榄"
