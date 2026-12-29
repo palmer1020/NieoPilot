@@ -60,3 +60,13 @@ def test_guard_leaves_two_buttons_alone(game):
 
 def test_missing_template_is_not_a_match(game):
     assert not see.pet_card(screen.grab())
+
+
+def test_victory_box(game):
+    """颜色取自 2.1.1 的真画面。「确认」两个字的粗细每台电脑不同，不能拿字的位置来认。"""
+    game.paint((425, 340, 770, 480), (200, 243, 255))
+    game.paint((555, 275, 640, 315), (255, 230, 0))
+    game.paint((550, 430, 648, 450), (151, 192, 248))
+    game.paint((550, 450, 648, 470), (13, 105, 197))
+    game.paint((575, 440, 625, 460), (255, 255, 255))
+    assert see.classify(screen.grab()) == ("胜利结算", see.VICTORY_CONFIRM)

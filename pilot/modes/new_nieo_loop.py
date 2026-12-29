@@ -25,7 +25,7 @@ from pilot.modes import wild_travel
 from pilot.modes.engage import Engage, Got
 from pilot.modes.spawn_scan import panel_cover, player_pos
 from pilot.see import dialogs, maps
-from pilot.see.battle_view import in_battle_panel, round_probe
+from pilot.see.battle_view import battle_frame, in_battle_panel, round_probe
 from pilot.see.colors import enemy_color, own_color
 
 PANEL_COVER = 0.10
@@ -145,7 +145,7 @@ class NewNieoLoop:
         return kind
 
     def clean_map(self, a) -> bool:
-        return not (in_battle_panel(a) or dialogs.classify(a)[0])
+        return not (battle_frame(a) or dialogs.classify(a)[0])
 
     def wait_back_on_map(self, timeout=15.0) -> bool:
         t = self.now()

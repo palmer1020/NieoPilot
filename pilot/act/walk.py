@@ -131,11 +131,12 @@ def world_map_open(a=None) -> bool:
 def open_world_map() -> bool:
     if world_map_open():
         return True
-    ck("新系统.地图")
-    ok = wait(world_map_open, 4) is not None
-    if not ok:
-        say("世界地图没打开")
-    return ok
+    for _ in range(2):              # 刚进图时第一下会被吞掉，没开就再点一次
+        ck("新系统.地图")
+        if wait(world_map_open, 4) is not None:
+            return True
+    say("世界地图没打开")
+    return False
 
 
 def goto_planet(key: str, target: int) -> bool:

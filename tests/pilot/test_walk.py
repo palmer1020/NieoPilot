@@ -53,7 +53,7 @@ def test_goto_planet_changes_galaxy(game):
 
     game.on_click = press
     first = walk._arrive
-    walk._arrive = lambda target, log, to: first(target, log, 0.2)
+    walk._arrive = lambda target, log, to: first(target, log, 2)
     try:
         assert walk.goto_planet("新地图.帕诺星系.海洋星", 20)
     finally:
