@@ -7,6 +7,8 @@ ONE_OK = DIALOG_1AND1_CONFIRM = (600, 440)
 TWO_OK, TWO_CANCEL = (517, 437), (683, 437)
 TWO2_OK, TWO2_CANCEL = (512, 442), (693, 442)
 TALL_OK = (600, 488)
+INVITE_CANCEL = (698, 442)
+INVITE_EDGE = (450, 435, 455, 447)       # 邀请框的左按钮比「确认」靠左 12 像素，这里是按钮；别的框这里是白底
 VICTORY_CONFIRM = (597, 450)
 PERSON_PANEL_CLOSE = (735, 157)
 
@@ -51,12 +53,17 @@ def two2_btn(a) -> bool:
     return bool(white_between and blue(478, 548) and blue(658, 728))
 
 
+def invite_open(a) -> bool:
+    """别的玩家发来的邀请（接受、取消）。"""
+    return two2_btn(a) and not near(mean_rgb(a, INVITE_EDGE), (255, 255, 255), 30)
+
+
 def dialog_kind(a) -> Optional[str]:
-    """'two'、'two2' 左右两个按钮；'one' 中间一个确认；'tall' 长条奖励清单；None 没有框。"""
+    """'two'、'two2' 左右两个按钮；'invite' 玩家邀请；'one' 中间一个确认；'tall' 长条奖励清单；None 没有框。"""
     if two_btn(a):
         return "two"
     if two2_btn(a):
-        return "two2"
+        return "invite" if invite_open(a) else "two2"
     if dlg(a):
         return "one"
     if match(a, "dlg_tall_ok.png", 560, 472, 12):
@@ -107,4 +114,4 @@ def classify(a) -> Tuple[Optional[str], Optional[Tuple[int, int]]]:
     if person_panel_open(a):
         return "人物面板", PERSON_PANEL_CLOSE
     return {"two": ("两按钮", None), "two2": ("两按钮", None), "one": ("1and1", ONE_OK),
-            "tall": ("长条奖励", TALL_OK)}.get(dialog_kind(a), (None, None))
+            "invite": ("邀请", INVITE_CANCEL), "tall": ("长条奖励", TALL_OK)}.get(dialog_kind(a), (None, None))
