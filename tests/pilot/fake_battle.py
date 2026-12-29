@@ -9,7 +9,7 @@ from pilot.battle.rules import OURS
 from pilot.see import battle_view as V
 from pilot.see.colors import ENEMY_BOX, OWN_BOX, PAL
 from pilot.see.probes import TEMPLATES_DIR, load_image
-from tests.pilot.fake_game import draw_one, draw_two
+from tests.pilot.fake_game import draw_one, draw_two2
 
 BLUE, GREY, WING = (47, 152, 232), (171, 171, 171), (200, 205, 215)
 ROUND_S = 15
@@ -116,10 +116,12 @@ class FakeBattle:
         if self.box == "caught" and at == (600, 440):
             self.box = None
             self.finish()
-        elif self.box == "escape" and at == (517, 437):
+        elif self.box == "escape" and at == (512, 442):
             self.box = None
             self.did.append("逃跑")
             self.later(0.5, self.finish)
+        elif self.box == "invite" and at == (698, 442):
+            self.box = None
         if self.box or not self.turn_at or self.over:
             return
         dead = not self.alive[self.own]
@@ -203,5 +205,5 @@ class FakeBattle:
                 t = icon(name)
                 g.screen[y - 18:y - 18 + t.shape[0], x - 16:x - 16 + t.shape[1]] = t
         if self.box:
-            {"caught": draw_one, "escape": draw_two}[self.box](g)
+            {"caught": draw_one, "escape": draw_two2, "invite": lambda g: draw_two2(g, invite=True)}[self.box](g)
         return g.screen.astype(np.int32).copy()

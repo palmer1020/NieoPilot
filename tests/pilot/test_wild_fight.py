@@ -248,3 +248,15 @@ def test_command_line(start, monkeypatch):
     assert b.did == [] and any("敌方 紫" in s for s in said)
     wild.main(["fight"])
     assert b.did == [(S, 4)]
+
+
+@pytest.mark.parametrize("enemy,did", [("紫", [(S, 4)]), (None, ["逃跑"])])
+def test_invite_is_declined(start, enemy, did):
+    """打着打着有玩家发来邀请：点取消，接着打。"""
+    b, f = start(enemy or "紫")
+    b.box = "invite"
+    if enemy:
+        assert f.run() == 320
+    else:
+        assert f.escape()
+    assert b.did == did
