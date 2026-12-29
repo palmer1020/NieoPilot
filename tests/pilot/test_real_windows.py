@@ -13,8 +13,9 @@ from pilot.base.capture import FastGrab
 from pilot.base.window import GameWindow
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def blue_window():
+    """整个文件共用一个：同一进程里开两次 Tk，在 GitHub 的 Windows 上会偶尔报错。"""
     import tkinter
 
     root = tkinter.Tk()
