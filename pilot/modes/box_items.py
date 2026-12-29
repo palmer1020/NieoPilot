@@ -72,8 +72,13 @@ def _ocr_digits(img, psm: str, allow: str) -> str:
     with tempfile.TemporaryDirectory() as folder:
         path = os.path.join(folder, "n.png")
         img.save(path)
-        r = subprocess.run([tesseract_path(), path, "stdout", "--psm", psm, "-c", f"tessedit_char_whitelist={allow}"],
+        exe = tesseract_path()
+        data = os.path.join(os.path.dirname(exe), "tessdata")       # 不指明的话，有的电脑会去别的文件夹找语言包
+        r = subprocess.run([exe, path, "stdout", *(["--tessdata-dir", data] if os.path.isdir(data) else []),
+                            "--psm", psm, "-c", f"tessedit_char_whitelist={allow}"],
                            capture_output=True, text=True, timeout=15)
+    if r.returncode:
+        raise OSError(r.stderr.strip()[-200:])
     return "".join(r.stdout.split())
 
 
@@ -131,8 +136,9 @@ def open_tab(tab: int = 2) -> bool:
             D.say("储存箱没开")
             return False
         time.sleep(1.0)
-    D.click(BOX["标签x"], BOX["标签y"][tab - 1])
-    time.sleep(1.5)
+    for _ in range(2):          # 刚打开时第一下会被吞掉，那样会停在第 1 个标签
+        D.click(BOX["标签x"], BOX["标签y"][tab - 1])
+        time.sleep(0.8)
     return True
 
 
