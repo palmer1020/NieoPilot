@@ -118,3 +118,22 @@ def test_missing_pet_fails(game):
     fake.draw()
     assert bag.slot_of("鱼龙王", to=0.2) is None
     assert bag.slot_colors(screen.grab()).count("黄") == 2
+
+
+def test_recover_goes_to_another_slot_when_stuck(game):
+    """真机有过一次：同一格连点恢复都没出框，换过格子才正常。"""
+    fake = FakeBag(game)
+    fake.open, fake.selected = True, 3
+    fake.draw()
+    normal, stuck = fake.press, [True]
+
+    def press(x, y):
+        if (x, y) == point("精灵背包.精灵恢复") and stuck[0]:
+            return
+        if (x, y) == point("精灵背包.精灵一"):
+            stuck[0] = False
+        normal(x, y)
+
+    game.on_click = press
+    assert bag.recover_slot(3)
+    assert fake.recovered == [3]
