@@ -54,7 +54,7 @@ def _process_start(pid: int) -> float:
 
 
 def game_windows() -> List[Window]:
-    """所有可见的游戏主窗口。"""
+    """所有游戏主窗口，最小化的也算，它的 rect 是还原后的位置。"""
     import win32gui
     import win32process
 
@@ -67,7 +67,7 @@ def game_windows() -> List[Window]:
             pid = win32process.GetWindowThreadProcessId(h)[1]
             if _process_name(pid).lower() not in GAME_EXES:
                 return True
-            r = win32gui.GetWindowRect(h)
+            r = win32gui.GetWindowPlacement(h)[4] if win32gui.IsIconic(h) else win32gui.GetWindowRect(h)
             if r[2] - r[0] >= 400 and r[3] - r[1] >= 300 and win32gui.GetWindowText(h) != "设置":
                 out.append((h, pid, r))
         except Exception:

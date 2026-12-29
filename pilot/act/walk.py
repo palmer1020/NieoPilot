@@ -151,11 +151,14 @@ def goto_planet(key: str, target: int) -> bool:
     time.sleep(0.3)
     log = reader()
     ck(key)
-    if _arrive(target, log, 12):
+    loaded = log.wait_map(target, 2) is not None        # 点对了 0.3 秒内就换图，地图面板也关了
+    if loaded:
+        map_ready()
+        say(f"→ {target}：到了")
         return True
-    if key.count(".") == 2:
+    if key.count(".") == 2 and world_map_open():
         return goto_other_galaxy(*key.split(".")[1:], target)
-    return False
+    return _arrive(target, log, 10)
 
 
 def goto_other_galaxy(galaxy: str, planet: str, target: int) -> bool:

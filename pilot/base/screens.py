@@ -3,6 +3,7 @@
 哪个号用哪块屏可以写在 pilot/local.json，没写就按屏幕数量的默认规则：
 {"screens": {"main": {"pilot": "\\\\\\\\.\\\\DISPLAY49", "game": "\\\\\\\\.\\\\DISPLAY1"}}}
 """
+import time
 from typing import List, Optional, Tuple
 
 from pilot.base.config import load_local
@@ -56,6 +57,18 @@ def monitor_of(rect, displays: List[dict]) -> int:
         if left <= cx < right and top <= cy < bottom:
             return i
     return -1
+
+
+def bring_back(hwnd: int) -> None:
+    """窗口被最小化时放回来。合上笔记本盖子、屏幕数量变了，系统都会把游戏最小化。"""
+    import win32con
+    import win32gui
+
+    if not win32gui.IsIconic(hwnd):
+        return
+    if not maximize_game_on_right(hwnd):
+        win32gui.ShowWindow(hwnd, win32con.SW_MAXIMIZE)
+    time.sleep(0.5)     # 等它重画
 
 
 def maximize_game_on_right(hwnd: int) -> bool:

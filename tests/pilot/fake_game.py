@@ -51,3 +51,11 @@ def draw_two(game):
     game.paint((400, 250, 800, 480), (255, 255, 255))
     game.paint((480, 420, 550, 455), (170, 195, 220))
     game.paint((650, 420, 720, 455), (124, 152, 182))
+
+
+def draw_two2(game, invite=False):
+    """仓库、逃跑用的左右框；邀请框的左按钮更靠左。"""
+    game.paint((400, 250, 800, 480), (255, 255, 255))
+    left, right = (447, 645) if invite else (459, 640)
+    for x in (left, right):
+        game.paint((x, 415, x + 108, 465), (60, 140, 220))

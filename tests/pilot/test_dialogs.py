@@ -2,7 +2,7 @@ import pytest
 
 from pilot.act import dialogs, screen
 from pilot.see import dialogs as see
-from tests.pilot.fake_game import draw_one, draw_two
+from tests.pilot.fake_game import draw_one, draw_two, draw_two2
 
 
 def test_kinds(game):
@@ -36,6 +36,16 @@ def test_handle_two_buttons(game, two, xy):
     game.on_click = lambda x, y: game.clear()
     assert dialogs.handle_dialogs(two=two, quiet=0.2) == [("two", two)]
     assert game.clicks == [xy]
+
+
+def test_invite_is_never_accepted(game):
+    draw_two2(game)
+    assert see.dialog_kind(screen.grab()) == "two2"
+    draw_two2(game, invite=True)
+    assert see.dialog_kind(screen.grab()) == "invite"
+    game.on_click = lambda x, y: game.clear()
+    assert dialogs.handle_dialogs(two="confirm", quiet=0.2) == [("invite", "cancel")]
+    assert game.clicks == [see.INVITE_CANCEL]
 
 
 def test_guard_leaves_two_buttons_alone(game):

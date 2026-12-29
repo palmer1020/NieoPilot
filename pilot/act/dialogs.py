@@ -5,7 +5,7 @@ import time
 from pilot.act import screen
 from pilot.act.screen import click, say, wait
 from pilot.base.stop import Stopped
-from pilot.see.dialogs import (ONE_OK, TALL_OK, TWO2_CANCEL, TWO2_OK, TWO_CANCEL, TWO_OK, classify, dialog_kind, dlg)
+from pilot.see.dialogs import (INVITE_CANCEL, ONE_OK, TALL_OK, TWO2_CANCEL, TWO2_OK, TWO_CANCEL, TWO_OK, classify, dialog_kind, dlg)
 from pilot.see.probes import diff
 
 BODY = (400, 300, 800, 420)     # 框里放内容的地方
@@ -20,10 +20,10 @@ def _press(xy, a, gone) -> None:
 
 
 def handle_dialogs(two: str = "cancel", quiet: float = 0.8, first_to: float = 0.0, limit: int = 30) -> list:
-    """看到框就处理，直到 quiet 秒没有新框。two='confirm' 点左边确认，'cancel' 点右边取消。返回 [(种类, 动作), ...]。"""
+    """看到框就处理，直到 quiet 秒没有新框。two='confirm' 点左边确认，'cancel' 点右边取消；玩家邀请一律取消。返回 [(种类, 动作), ...]。"""
     confirm = two == "confirm"
     where = {"two": TWO_OK if confirm else TWO_CANCEL, "two2": TWO2_OK if confirm else TWO2_CANCEL,
-             "tall": TALL_OK, "one": ONE_OK}
+             "tall": TALL_OK, "one": ONE_OK, "invite": INVITE_CANCEL}
     done = []
     to = max(first_to, quiet)
     while len(done) < limit:
@@ -32,7 +32,7 @@ def handle_dialogs(two: str = "cancel", quiet: float = 0.8, first_to: float = 0.
             break
         kind = dialog_kind(a)
         _press(where[kind], a, lambda b: dialog_kind(b) is None)
-        done.append((kind, two if kind in ("two", "two2") else "ok"))
+        done.append((kind, two if kind in ("two", "two2") else "cancel" if kind == "invite" else "ok"))
         to = quiet
     if done:
         say(f"对话框处理：{done}")
@@ -53,7 +53,7 @@ def clear_dialogs(quiet: float = 3.0, first_to: float = 0.0, at=ONE_OK, limit: i
 
 
 class GlobalDialogGuard:
-    """后台一直看着，出现单按钮框、胜利结算、人物面板就关掉。扭蛋时要 pause。两按钮框不碰。"""
+    """后台一直看着，出现单按钮框、胜利结算、人物面板、玩家邀请就关掉。扭蛋时要 pause。两按钮框不碰。"""
 
     def __init__(self, interval: float = 0.5):
         self.interval = interval
