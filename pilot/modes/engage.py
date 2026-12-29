@@ -72,7 +72,7 @@ class Engage:
                 if lp.stuck_why:
                     return Got.STUCK
                 continue
-            if not in_battle_panel(a):
+            if lp.clean_map(a):
                 break
             if lp.now() - t > 15:
                 lp.say("15 秒没回到干净地图")
