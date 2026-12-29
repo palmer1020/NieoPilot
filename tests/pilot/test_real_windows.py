@@ -50,3 +50,15 @@ def test_process_info():
 
 def test_no_game_is_running():
     assert accounts.game_windows() == []
+
+
+def test_every_screen_reports_its_own_real_size():
+    """主屏和游戏屏缩放不同时，也要拿到真实分辨率。在另一个进程里查，不影响别的测试。"""
+    import subprocess
+
+    code = ("import win32api, win32con; from pilot.base import screens; from pilot.base.game import use_real_pixels; "
+            "use_real_pixels(); m = screens.monitors(); "
+            "real = [win32api.EnumDisplaySettings(d['device'], win32con.ENUM_CURRENT_SETTINGS) for d in m]; "
+            "assert [(d['monitor'][2] - d['monitor'][0], d['monitor'][3] - d['monitor'][1]) for d in m] "
+            "== [(r.PelsWidth, r.PelsHeight) for r in real]")
+    subprocess.run([sys.executable, "-c", code], check=True)

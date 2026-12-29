@@ -20,10 +20,13 @@ SYNCHRONIZE = 0x00100000
 
 
 def use_real_pixels() -> None:
-    """让系统报真实像素。不设的话，屏幕缩放不是 100% 时截图和点击都会偏。"""
+    """让系统报真实像素。不设的话，屏幕缩放不是 100% 时截图和点击都会偏。
+
+    要按每块屏各算各的（-4）。-2 只认主屏的缩放：主屏 125%、游戏屏 100% 时，窗口会被多报 1.25 倍，截图右边和下面多出黑边。
+    """
     import ctypes
 
-    ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-2))
+    ctypes.windll.user32.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
 
 
 class Game:
