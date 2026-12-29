@@ -149,7 +149,7 @@ def off() -> str:
 
 class Child:
     def __init__(self, argv, proc, log_path: str):
-        self.argv, self.proc, self.log = tuple(argv), proc, log_path
+        self.argv, self.proc, self.log = tuple(map(str, argv)), proc, log_path
         self.t0 = self.changed = time.time()
         self.size, self.tail = -1, b""
 
