@@ -70,3 +70,13 @@ def test_victory_box(game):
     game.paint((550, 450, 648, 470), (13, 105, 197))
     game.paint((575, 440, 625, 460), (255, 255, 255))
     assert see.classify(screen.grab()) == ("胜利结算", see.VICTORY_CONFIRM)
+
+
+def test_shop_cards_are_not_a_dialog(game):
+    """实验室商店：白卡片和蓝色道具图标正好落在单按钮框的检查点上。"""
+    game.paint((235, 60, 965, 620), (168, 208, 230))
+    for x in (287, 412, 537, 662, 787):
+        for y in (122, 266, 409):
+            game.paint((x, y, x + 116, y + 131), (255, 255, 255))
+    game.paint((575, 420, 612, 455), (90, 170, 230))
+    assert see.classify(screen.grab()) == (None, None)
