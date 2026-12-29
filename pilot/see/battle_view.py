@@ -10,7 +10,7 @@ from pilot.see.colors import nearest
 from pilot.see.probes import TEMPLATES_DIR, load_image, mean_rgb, px
 
 BATTLE_FRAME = {(1100, 690): (3, 92, 169), (200, 690): (8, 60, 117), (185, 517): (123, 150, 174)}
-PAD_BOX = (1100, 630, 1110, 640)         # 右下操作盘：蓝 = 能出招，灰 = 在等
+PAD_BOX = (1118, 622, 1148, 628)         # 右下操作盘「逃跑」两字上方的空白：蓝 (19,168,214) 能出招，灰 (122,126,132) 在等
 ROUND_PROBE = (591, 160, 593, 169)       # 倒计时 15..10 的十位「1」
 BACKUP_PROBES = ((611, 159), (607, 158), (613, 158))     # 倒计时 9..1，每个数字至少压住其中一点
 SKILL_BOXES = ((535, 555, 655, 612), (690, 555, 810, 612), (535, 632, 655, 688), (690, 632, 810, 688))
@@ -30,13 +30,13 @@ def battle_frame(a) -> bool:
 def in_battle_panel(a) -> bool:
     """操作盘是蓝的：轮到我方。"""
     c = mean_rgb(a, PAD_BOX)
-    return bool(c[2] > 200 and c[0] < 120) and battle_frame(a)
+    return bool(c[2] > 180 and c[0] < 70) and battle_frame(a)
 
 
 def dead_panel(a) -> bool:
     """操作盘是灰的：已出招、对方在动，或者我方阵亡要选下一只。"""
     c = mean_rgb(a, PAD_BOX)
-    return bool(150 < c.mean() < 190 and c.max() - c.min() < 10) and battle_frame(a)
+    return bool(100 < c.mean() < 190 and c.max() - c.min() < 20) and battle_frame(a)
 
 
 def _bright_beside(a) -> bool:

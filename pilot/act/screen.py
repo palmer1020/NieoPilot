@@ -22,6 +22,7 @@ def game() -> Game:
     global _game
     if _game is None:
         _game = Game()
+        _game.connect()             # 游戏没开时返回 False，之后由 launch_game 再连
     return _game
 
 

@@ -117,3 +117,14 @@ def test_error_does_not_replay_old_lines(followed):
     del game_log._note_map
     append(current[0], MAP.format(21))
     assert reader.wait_map(timeout_s=4) == 21
+
+
+def test_current_map_is_known_as_soon_as_start_returns(tmp_path):
+    path = tmp_path / "log-1.log"
+    path.write_text(MAP.format(10), encoding="utf-8")
+    game_log = GameLog(lambda: str(path), poll_s=0.01)
+    game_log.start()
+    try:
+        assert game_log.last_map == 10
+    finally:
+        game_log.stop()

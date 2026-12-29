@@ -11,7 +11,7 @@ from pilot.see.colors import ENEMY_BOX, OWN_BOX, PAL
 from pilot.see.probes import TEMPLATES_DIR, load_image
 from tests.pilot.fake_game import draw_one, draw_two2
 
-BLUE, GREY, WING = (47, 152, 232), (171, 171, 171), (200, 205, 215)
+BLUE, GREY, WING = (19, 168, 214), (122, 126, 132), (200, 205, 215)
 ROUND_S = 15
 
 

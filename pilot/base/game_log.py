@@ -23,6 +23,7 @@ class GameLog:
         self._changed = threading.Condition()
         self._thread: Optional[threading.Thread] = None
         self._stop = threading.Event()
+        self._looked = threading.Event()            # 第一次找过日志了
         self._file = None
         self._rest = b""
         self._first = True
@@ -33,11 +34,14 @@ class GameLog:
         self._line_at = 0.0
 
     def start(self) -> None:
+        """开始跟读。等旧内容看完才返回，这样一接上就知道现在在哪张图。"""
         if self._thread and self._thread.is_alive():
             return
         self._stop.clear()
+        self._looked.clear()
         self._thread = threading.Thread(target=self._run, name="GameLog", daemon=True)
         self._thread.start()
+        self._looked.wait(3)
 
     def stop(self) -> None:
         self._stop.set()
@@ -60,6 +64,7 @@ class GameLog:
             try:
                 if time.time() >= next_check:
                     self._follow()
+                    self._looked.set()
                     next_check = time.time() + 0.5
                 if not self._read():
                     self._stop.wait(self._poll_s)
