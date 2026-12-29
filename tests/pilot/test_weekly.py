@@ -285,6 +285,23 @@ def test_use_fudai_continues_from_count(world, monkeypatch):
     assert asked == [1] and weekly.week_done()["金豆福袋_已用"] == 4
 
 
+@pytest.mark.parametrize("how, want", [("bought", [False, False, True]), ("already", [True])])
+def test_fudai_not_found(world, monkeypatch, how, want):
+    """自己刚买的没找到，多半是没认出来，不能记成做完。"""
+    weekly._week_mark("金豆福袋", how)
+    monkeypatch.setattr(weekly, "fudai_ready", lambda: True)
+    monkeypatch.setattr(weekly, "use_fudai", lambda n, on_used: None)
+    monkeypatch.setitem(weekly.FUDAI_STATE, "not_found", True)
+    assert [weekly.use_fudai_week() for _ in want] == want
+
+
+def test_bought_is_remembered_as_bought(world, monkeypatch):
+    """整套跑下来，记录里要分得清是这次买的。"""
+    monkeypatch.setitem(vars(shared), "mode_start", lambda: True)
+    monkeypatch.setattr(weekly, "steps", lambda potion=True: {"金豆福袋": (lambda: "bought", ("bought", "already"))})
+    assert weekly.weekly_all()["金豆福袋"] == "bought"
+
+
 def test_justin_retries_until_win(world, monkeypatch):
     from pilot.modes import lanlan
     results, fights = iter(["lose", "win", "win"]), []

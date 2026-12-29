@@ -339,7 +339,10 @@ def lab_buy_fudai() -> str:
 
 
 def use_fudai_week() -> bool:
-    """把本周买的 4 个福袋用掉。用够 4 个，或者整个储存箱翻完确实没有了，才算完成。"""
+    """把本周买的 4 个福袋用掉。用够 4 个才算完成。
+
+    翻完储存箱没找到：以前就买过的（可能手动用掉了）算完成；这周程序自己买的不算，下次再找，找过 3 次还没有才算了。
+    """
     key = week_key()
 
     def used() -> int:
@@ -352,7 +355,15 @@ def use_fudai_week() -> bool:
         D.say("缺金豆福袋的模板，这一步先不做")
         return False
     use_fudai(left, on_used=lambda: _week_mark("金豆福袋_已用", used() + 1, key))
-    return used() >= LAB["福袋每周"] or FUDAI_STATE["not_found"]
+    if used() >= LAB["福袋每周"]:
+        return True
+    if not FUDAI_STATE["not_found"]:
+        return False
+    misses = int(week_done(key).get("金豆福袋_没找到", 0)) + 1
+    _week_mark("金豆福袋_没找到", misses, key)
+    D.save("fudai_not_found")
+    D.say(f"福袋只用了 {used()} 个，储存箱里没找到剩下的（第 {misses} 次）")
+    return week_done(key).get("金豆福袋") != "bought" or misses >= 3
 
 
 # ---------- 瞭望露台金豆 ----------
@@ -630,7 +641,7 @@ def weekly_all(release=None, only=None, potion: bool = True) -> dict:
             r = f"出错 {type(e).__name__} {e}"
         D.say(f"周本 {name}：{r} → {'完成' if r in good else '没成'}")
         if r in good:
-            _week_mark(name, True, key)
+            _week_mark(name, r, key)          # 记下结果本身，买到和早就买过要分开
     D.say(f"周本记录：{week_done(key)}")
     return week_done(key)
 
