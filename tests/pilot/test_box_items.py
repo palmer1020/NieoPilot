@@ -181,3 +181,34 @@ def test_shifted_template(tmp_path, monkeypatch):
     assert B.shifted_template(a, "t.png", 200, 300, 10, 12) == (4, 5)
     assert B.shifted_template(a, "t.png", 230, 300, 10, 12) is None
     assert B.shifted_template(a, "没有.png", 200, 300) is None
+
+
+def test_five_digits(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DIGIT_FILE", str(tmp_path / "d.npz"))
+    teach = [[38056] * 12, [7121] * 12, [94] * 12]
+    B.train_digits([(panel_image(c), c) for c in teach])
+    want = [38056, 7121, 94] * 4
+    assert B.read_page(panel_image(want), B.digit_templates()) == want
+
+
+def test_bright_edge_is_not_a_fifth_digit(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "DIGIT_FILE", str(tmp_path / "d.npz"))
+    B.train_digits([(panel_image([7121] * 12), [7121] * 12)])
+    nat = panel_image([7121] * 12)
+    for x, y in B.cells():
+        scale = B.NAT_W / (B.PANEL[2] - B.PANEL[0])
+        x0, y0 = round((x - 6 - B.PANEL[0]) * scale) - 3, round((y + 18 - B.PANEL[1]) * scale) - 6
+        nat[y0 + 11:y0 + 14, x0:x0 + 12] = 255        # 图标的亮边
+    assert B.read_page(nat, B.digit_templates()) == [7121] * 12
+
+
+def test_learn_keeps_earlier_pages(tmp_path, monkeypatch):
+    from PIL import Image
+    monkeypatch.setattr(B, "DIGIT_FILE", str(tmp_path / "d.npz"))
+    monkeypatch.setattr(B, "SAMPLES", str(tmp_path))
+    pages = {"a.png": [11] * 12, "b.png": [15] * 12}
+    for i, (name, c) in enumerate(pages.items(), 1):
+        Image.fromarray(panel_image(c)).save(tmp_path / name)
+        assert B.main(["learn", name, ",".join(map(str, c))]) == 0
+    assert B.read_page(panel_image([11] * 12), B.digit_templates()) == [11] * 12
+    assert B.main(["learn", "a.png", "1,2"]) == 2
