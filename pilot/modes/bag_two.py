@@ -1,4 +1,4 @@
-"""把背包二原来的 6 只从精英仓库取回来。认精灵看序号，不看颜色，因为仓库里有同色的。"""
+"""从精英仓库把一队精灵取进背包二。认精灵看序号，不看颜色，因为仓库里有同色的。"""
 import time
 
 from pilot.modes import release
@@ -34,8 +34,8 @@ def _take(pid: int, k) -> bool:
     return True
 
 
-def restore_bag2() -> bool:
-    """要在背包二开着、6 格都空时调用。取完关仓库，背包留着开。"""
+def take_team(team) -> bool:
+    """按 team 的顺序从精英仓库取进背包，先取的在前格。要在背包二开着、6 格都空时调用。取完关仓库，背包留着开。"""
     if not release.open_storage():
         return False
     D.click(*ELITE_TAB)
@@ -44,11 +44,20 @@ def restore_bag2() -> bool:
     time.sleep(1.2)
     seen = {}
     for k, color in enumerate(release.cell_colors(D.grab())):
-        if color is not None and len(seen) < len(TEAM):
+        if color is not None and len(seen) < len(team):
             pid = release.cell_id(k)
-            if pid in TEAM:
+            if pid in team:
                 seen[pid] = k
     ok = True
-    for pid in sorted(TEAM, key=lambda p: -seen.get(p, -1)):    # 从后往前取，前面的不挪位
-        ok = _take(pid, _find(pid, seen.get(pid))) and ok
+    for pid in team:
+        k = _find(pid, seen.get(pid))
+        if not _take(pid, k):
+            ok = False
+            continue
+        seen = {p: q - (q > k) for p, q in seen.items()}        # 取走一只，后面的往前挪一格
     return D.close_storage() and ok
+
+
+def restore_bag2() -> bool:
+    """把背包二原来的 6 只取回来。"""
+    return take_team(TEAM)

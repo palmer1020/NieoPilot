@@ -749,7 +749,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    # -m 启动时本文件叫 __main__；换成正式名字再跑，否则别的模块引用到的是另一份 BAG
-    from pilot.modes import dailies
-
-    sys.exit(dailies.main())
+    D.run_main("dailies")

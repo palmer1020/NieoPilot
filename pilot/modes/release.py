@@ -453,7 +453,4 @@ def main(argv=None) -> int:
 
 
 if __name__ == "__main__":
-    # 换成正式名字再跑，LAST 只有一份
-    from pilot.modes import release
-
-    sys.exit(release.main())
+    D.run_main("release")

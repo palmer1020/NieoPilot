@@ -1,5 +1,7 @@
 """日常类模式共用函数的入口。这里不实现任何东西，只指向各处唯一的那一份。"""
 import importlib
+import logging
+import sys
 
 SOURCES = {}
 for module, names in {
@@ -8,12 +10,12 @@ for module, names in {
     "pilot.act.storage": "storage_open close_storage sto_first_page bag2_empty_all",
     "pilot.see.probes": "diff tpl match btn find",
     "pilot.see.battle_view": "in_battle_panel",
-    "pilot.see.dialogs": "dlg two_btn two2_btn robot dialog_kind classify victory_open",
+    "pilot.see.dialogs": "dlg two_btn two2_btn robot dialog_kind classify victory_open peak_panel_open",
     "pilot.act.dialogs": "handle_dialogs clear_dialogs GlobalDialogGuard",
     "pilot.act.walk": "xxabb crazy_click goto_click walk map_arrived map_ready open_world_map goto_planet "
                       "goto_other_galaxy",
     "pilot.act.bag": "bag_open bag_which ensure_bag slot_colors bag_to bag_ok set_first prep_pets heal_page1 "
-                     "follow follow_fish bag2_open",
+                     "follow follow_fish bag2_open close_bag",
     "pilot.act.login": "a_refresh refresh_to_shield reconnect mode_start nier_restart_due",
     "pilot.act.bonus": "bonus_open bonus_hold",
     "pilot.see.maps": "load_map_attr load_stand_ok map_pt map_probe",
@@ -21,7 +23,7 @@ for module, names in {
     "pilot.modes.wild_travel": "goto_home",
     "pilot.modes.box_items": "read_digits",
     "pilot.modes.dailies": "prep_for",
-    "pilot.modes.bag_two": "restore_bag2",
+    "pilot.modes.bag_two": "restore_bag2 take_team",
 }.items():
     SOURCES.update({n: (module, n) for n in names.split()})
 SOURCES["WF"] = ("pilot.battle.wild_fight", None)
@@ -33,3 +35,11 @@ def __getattr__(name):
     module, attr = SOURCES[name]
     found = importlib.import_module(module)
     return found if attr is None else getattr(found, attr)
+
+
+def run_main(name: str) -> None:
+    """命令行入口。-m 启动的那份文件叫 __main__，这里换成正式名字再跑，别的模块引用到的才是同一份。"""
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8", errors="replace")      # Windows 默认编码写不了有些字
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", stream=sys.stdout)
+    sys.exit(importlib.import_module(f"pilot.modes.{name}").main())
