@@ -23,8 +23,8 @@ import time
 from pilot.base.clock import BEIJING, last_six_am
 from pilot.base.config import ROOT
 from pilot.base.stop import Stopped, instance
+from pilot.base.store import read_json, write_json
 from pilot.modes import shared as D
-from pilot.modes.monthly import read_json, write_json
 
 HATCH_S = 20 * 3600
 YS_FIRST, YS_STEP, YS_MAX = 0.5 * 3600, 1.5 * 3600, 11 * 3600

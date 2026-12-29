@@ -73,9 +73,11 @@ def _week_mark(step: str, val, key=None) -> None:
 
 
 def weekly_steps_done() -> bool:
-    """本文件管的六步都做完了。"""
+    """本文件管的六步都做完了。放生关着的时候，那一步不算欠着。"""
+    from pilot.modes.release import release_off
+
     d = week_done()
-    return all(d.get(k) for k in STEP_NAMES)
+    return all(d.get(k) or (k == "放生" and release_off()) for k in STEP_NAMES)
 
 
 def weekly_complete() -> bool:

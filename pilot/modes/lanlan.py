@@ -80,15 +80,18 @@ def won(day: dt.date) -> bool:
     return bool(day_state(day).get("lanlan"))
 
 
-def mark_won(day: dt.date) -> None:
-    """赢了马上记下，后面收尾失败也不会重打。"""
-    state = day_state(day)
-    state["lanlan"] = beijing_now().strftime("%Y-%m-%d %H:%M:%S")
+def mark_day(day: dt.date, **kw) -> None:
+    """往这个尼尔日的记录里写几项，其它项不动。排程也用它。"""
     os.makedirs(DAY_DONE_DIR, exist_ok=True)
     path = _done_file(day)
     with open(path + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(state, f, ensure_ascii=False, indent=1)
+        json.dump({**day_state(day), **kw}, f, ensure_ascii=False, indent=1)
     os.replace(path + ".tmp", path)
+
+
+def mark_won(day: dt.date) -> None:
+    """赢了马上记下，后面收尾失败也不会重打。"""
+    mark_day(day, lanlan=beijing_now().strftime("%Y-%m-%d %H:%M:%S"))
 
 
 def deferred_lanlan_due(now=None, state=None) -> bool:

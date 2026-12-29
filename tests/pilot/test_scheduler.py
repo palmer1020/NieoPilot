@@ -1,0 +1,232 @@
+"""排程和守护：什么时刻跑什么、怎么换、什么时候不许停。不开真进程。"""
+import datetime as dt
+
+import pytest
+
+from pilot.base import process
+from pilot.base.clock import BEIJING
+from pilot.modes import lanlan
+from pilot.run import day_scheduler as S
+from pilot.run import guard
+
+
+def at(day, hour, minute=0):
+    return dt.datetime(2027, 1, day, hour, minute, tzinfo=BEIJING)      # 2027-01-01 是周五
+
+
+class FakeProc:
+    pid, started = 1, 1.0
+
+    def __init__(self, code=None, lives=None):
+        self.code, self.lives, self.killed = code, lives, False
+
+    def alive(self):
+        if self.lives:
+            self.lives -= 1
+        return self.code is None and self.lives != 0
+
+    def kill(self):
+        self.killed, self.lives = True, 0
+
+
+@pytest.fixture
+def world(monkeypatch, tmp_path):
+    """现在几点、日志和停止文件放哪、开了哪些命令。"""
+    class W:
+        now, t, runs, codes = at(5, 10), 1000.0, [], {}
+        left = {"weekly": False, "cup": {}}
+    w = W()
+    w.runs, w.root = [], tmp_path
+    monkeypatch.setattr(S, "ROOT", str(tmp_path))
+    monkeypatch.setattr(S, "LOGS", str(tmp_path / "logs"))
+    monkeypatch.setattr(S, "STATE", str(tmp_path / "logs" / "state.json"))
+    monkeypatch.setattr(lanlan, "DAY_DONE_DIR", str(tmp_path / "day"))
+    monkeypatch.setattr(lanlan, "instance", lambda: "main")
+    monkeypatch.setattr(S, "stop_file", lambda inst: str(tmp_path / "STOP_NIEO"))
+    monkeypatch.setattr(S, "soft_stop_file", lambda inst: str(tmp_path / "SOFT"))
+    monkeypatch.setattr(S, "beijing_now", lambda: w.now)
+    monkeypatch.setattr(lanlan, "beijing_now", lambda: w.now)
+    monkeypatch.setattr(S.online_timer, "under_12h", lambda: False)
+    monkeypatch.setattr(S.weekly, "weekly_steps_done", lambda: not w.left["weekly"])
+    monkeypatch.setattr(S.master_cup, "remaining", lambda: w.left["cup"])
+
+    def sleep(s):
+        w.t += s
+    monkeypatch.setattr(S.time, "time", lambda: w.t)
+    monkeypatch.setattr(S.time, "sleep", sleep)
+
+    def start(argv, inst, log):
+        w.runs.append(" ".join(map(str, argv)))
+        (tmp_path / "logs").mkdir(exist_ok=True)
+        open(log, "w").close()
+        wild = argv[0] == S.WILD
+        return FakeProc(None if wild else w.codes.get(argv[0].split(".")[-1], 0))
+    monkeypatch.setattr(S.process, "start", start)
+    return w
+
+
+@pytest.mark.parametrize("now, want", [
+    (at(5, 10), "rare 320"), (at(5, 20), "nieo 10"), (at(6, 0), "rare 320"),
+    (at(1, 5), "rare 320"), (at(1, 6), "rare 404"), (at(1, 21), "nieo 10"), (at(2, 5), "rare 404"), (at(2, 6), "rare 320"),
+])
+def test_what_to_run(world, now, want):
+    assert " ".join(S.desired(now)[1:]) == want
+
+
+def test_wusuo_while_income(world, monkeypatch):
+    monkeypatch.setattr(S.online_timer, "under_12h", lambda: True)
+    assert S.desired(at(5, 10)) == S.wild("rare", 327)
+
+
+def test_jobs_by_hour(world):
+    world.left = {"weekly": True, "cup": {"水系": 3}}
+    assert S.jobs(at(5, 6)) == ["daily"]
+    assert S.jobs(at(5, 9)) == []
+    assert S.jobs(at(2, 6)) == ["daily", "weekly", "cup"]
+    assert S.jobs(at(3, 1)) == ["daily", "lanlan", "weekly", "cup"]
+    assert S.jobs(at(3, 12)) == ["weekly", "cup"]
+    assert S.jobs(at(3, 20)) == []
+    S.mark_day(dt.date(2027, 1, 5), daily="x")
+    assert S.jobs(at(6, 3)) == []                   # 凌晨还算前一天
+
+
+def test_failed_daily_does_not_block_weekly(world):
+    world.now, world.left, world.codes = at(2, 6), {"weekly": True, "cup": {"水系": 1}}, {"dailies": 1, "master_cup": 2}
+    S.Scheduler().tick()
+    assert [r.split()[0].split(".")[-1] for r in world.runs] == ["dailies", "weekly", "master_cup"]
+    d = S.day_state(dt.date(2027, 1, 2))
+    assert "daily" not in d and d["cup_giveup"] and d["tried"] == [6]
+    assert S.jobs() == []                           # 同一个整点不再试
+    assert "cup" not in S.jobs(at(2, 7))            # 大师杯今天放弃了
+
+
+def test_job_yields_to_nieo(world):
+    world.now = at(3, 19, 50)
+    assert S.run_job("weekly", ["pilot.modes.weekly"]) is None and world.runs == []
+
+
+def test_switch_waits_for_soft_stop(world):
+    s = S.Scheduler()
+    s.tick()
+    s.child.proc.lives = 4
+    world.now = at(5, 20)
+    s.tick()
+    assert [r.split(" ", 1)[1] for r in world.runs] == ["rare 320", "nieo 10"]
+    assert not (world.root / "SOFT").exists()
+
+
+def test_falls_back_to_tower_until_next_slot(world):
+    world.now = at(5, 21)
+    s = S.Scheduler()
+    for _ in range(2):
+        s.tick()
+        s.child.proc.code = 0
+        s.tick()
+        world.t += 100
+    s.tick()
+    assert s.child.argv == S.tower()
+    world.now = at(6, 9)
+    s.tick()
+    world.now = at(6, 20)
+    s.child.proc.lives = 2
+    s.tick()
+    assert s.child.argv == S.wild("nieo", 10)
+
+
+def test_tower_restart_backs_off(world):
+    s = S.Scheduler()
+    s.tick()
+    s.child.proc.code = 1
+    s.tick()
+    s.tick()
+    assert len(world.runs) == 1
+    world.t += 31
+    s.tick()
+    assert len(world.runs) == 2
+
+
+def hold(world, s, text="大号玩奖金，等你操作（x）\n"):
+    with open(s.child.log, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def test_never_touches_a_mode_that_waits_for_the_person(world):
+    s = S.Scheduler()
+    s.tick()
+    hold(world, s)
+    world.now = at(5, 20)
+    world.t += 5000
+    s.tick()
+    assert len(world.runs) == 1 and not (world.root / "SOFT").exists()
+    hold(world, s, "大号玩奖金，等你操作（x）\n大号玩奖金框没了，接着跑\n")
+    s.child.proc.lives = 2
+    s.tick()
+    assert len(world.runs) == 2
+
+
+def test_hold_blocks_hard_stop(world):
+    """临时任务到点了，但框还开着：不建立刻停的文件，也不强制结束。"""
+    s = S.Scheduler()
+    s.tick()
+    hold(world, s)
+    c = s.child
+    c.proc.lives = 400
+    S.finish(c, hard_at=world.t + 10, stop=False)
+    assert not c.proc.killed and not (world.root / "STOP_NIEO").exists()
+
+
+def test_stuck_child_is_ended(world):
+    s = S.Scheduler()
+    s.tick()
+    c = s.child
+    S.finish(c)
+    assert c.proc.killed
+    assert not (world.root / "STOP_NIEO").exists() and not (world.root / "SOFT").exists()
+
+
+@pytest.mark.parametrize("name", ["STOP_SUPERVISOR", "STOP_SUPERVISOR_main", "STOP_NIEO"])
+def test_user_stop_is_respected(world, name):
+    s = S.Scheduler()
+    s.tick()
+    s.child.proc.lives = 2
+    (world.root / name).write_text("")
+    s.tick()
+    s.tick()
+    assert s.child is None and len(world.runs) == 1 and (world.root / name).exists()
+    (world.root / name).unlink()
+    s.tick()
+    assert len(world.runs) == 2
+
+
+def test_weekly_done_when_release_is_locked(monkeypatch):
+    from pilot.modes import release, weekly
+    monkeypatch.setattr(weekly, "week_done", lambda key=None: {k: True for k in weekly.STEP_NAMES if k != "放生"})
+    monkeypatch.setattr(release, "release_off", lambda release=None: True)
+    assert weekly.weekly_steps_done()
+    monkeypatch.setattr(release, "release_off", lambda release=None: False)
+    assert not weekly.weekly_steps_done()
+
+
+def test_guard_stop_and_resume(monkeypatch, tmp_path):
+    monkeypatch.setattr(guard, "stop_file", lambda inst: str(tmp_path / f"STOP_{inst}"))
+    guard.stop_all()
+    assert len(list(tmp_path.iterdir())) == 3
+    guard.resume()
+    assert not list(tmp_path.iterdir())
+
+
+def test_only_one(monkeypatch, tmp_path):
+    lock = str(tmp_path / "x.lock")
+    monkeypatch.setattr(process, "started_at", lambda pid: 5.0)
+    assert process.only_one(lock)
+    process.write_json(lock, {"pid": 99999999, "started": 5.0})
+    assert not process.only_one(lock)
+    process.write_json(lock, {"pid": 99999999, "started": 4.0})     # 进程号被别人用了
+    assert process.only_one(lock)
+
+
+def test_real_child_process(tmp_path):
+    log = tmp_path / "a" / "log.txt"
+    p = process.start(["this"], "main", str(log))
+    p.popen.wait(20)
+    assert not p.alive() and p.code == 0 and "Zen" in log.read_text()
