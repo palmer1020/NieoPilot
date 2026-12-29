@@ -98,6 +98,24 @@ def test_wrong_account_card_is_not_clicked(game, images):
     assert game.clicks == []
 
 
+@pytest.mark.parametrize("page", ["登录中", "选服务器"])
+def test_server_down_does_not_restart_again(game, images, page):
+    fake = FakeLogin(game)
+    restarts = []
+    restart, press = game.restart_game, game.on_click
+    game.restart_game = lambda: restarts.append(1) or restart()
+
+    def click(x, y):
+        if fake.page == page:
+            game.log.feed("ERROR Connection to game.example:1234 timed out")
+        else:
+            press(x, y)
+
+    game.on_click = click
+    assert not login.refresh_to_shield()
+    assert restarts == [1]
+
+
 def test_reconnect_order(monkeypatch):
     did = []
     monkeypatch.setattr(login, "refresh_to_shield", lambda: did.append("刷新") or True)

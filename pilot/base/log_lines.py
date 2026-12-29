@@ -6,6 +6,7 @@ _ANSI = re.compile(r"\x1b\[[0-9;]*m")
 _MAP = re.compile(r"avm_trace: \[URL\] resource/map/(\d+)\.swf")
 _LOGIN = re.compile(r"login[\\/]Login\.swf")
 _SOUND = re.compile(r"resource[\\/]pet[\\/]sound[\\/](\d+)\.mp3")
+_TIMED_OUT = re.compile(r"Connection to .+ timed out", re.I)
 _UID = re.compile(r"logged in as (\d+)")
 
 
@@ -37,3 +38,8 @@ def login_uid(line: str) -> Optional[str]:
 def line_has_login_swf(line: str) -> bool:
     """回到了登录页。"""
     return bool(_LOGIN.search(line))
+
+
+def connection_timed_out(line: str) -> bool:
+    """连不上游戏服务器。"""
+    return bool(_TIMED_OUT.search(line))

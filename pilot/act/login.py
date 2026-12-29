@@ -18,7 +18,7 @@ from pilot.act.dialogs import clear_dialogs
 from pilot.act.screen import ck, click, grab, last_map, reader, save, say
 from pilot.base.clock import last_six_am
 from pilot.base.config import PILOT_DIR, ROOT
-from pilot.base.log_lines import line_has_login_swf
+from pilot.base.log_lines import connection_timed_out, line_has_login_swf
 from pilot.base.points import point
 from pilot.base.stop import check_stop, instance
 from pilot.see.dialogs import dlg
@@ -37,6 +37,15 @@ SWF_WAIT_S = 60.0
 LOGIN_WAIT_S = 25.0
 SERVER_WAIT_S = 3.0         # 选服后正常 1.8 秒进图
 CLICK_GAP_S = 0.25
+
+
+class ServerDown(Exception):
+    """连不上游戏服务器。重启游戏没有用，只能过一阵再试。"""
+
+
+def _check_server(net) -> None:
+    if any(connection_timed_out(line) for line in net.lines()):
+        raise ServerDown
 
 
 def _server_digit() -> int:
@@ -121,7 +130,7 @@ def _find_server(to: float = 4.0) -> Optional[str]:
     return None
 
 
-def _to_server_page(log) -> Optional[str]:
+def _to_server_page(log, net) -> Optional[str]:
     """轮流点「确认」和「登录」，直到服务器列表出来。返回 'server'、'map'（直接进了图）或 None。"""
     t, k, last = screen.Timer(LOGIN_WAIT_S), 0, 0.0
     while t.left() > 0:
@@ -130,6 +139,7 @@ def _to_server_page(log) -> Optional[str]:
             return "map"
         if _server_page(grab()):
             return "server"
+        _check_server(net)
         if time.time() - last >= CLICK_GAP_S:
             ck(("新系统.普通确认", "新系统.登录")[k % 2])
             k, last = k + 1, time.time()
@@ -138,13 +148,14 @@ def _to_server_page(log) -> Optional[str]:
     return None
 
 
-def _enter_server(key: str, log) -> bool:
+def _enter_server(key: str, log, net) -> bool:
     """点服务器直到进图。先看日志再点：图已经出来还多点一下，人会走进传送舱的出口。"""
     t, last = screen.Timer(SERVER_WAIT_S), 0.0
     while t.left() > 0:
         check_stop("进服务器")
         if log.poll_map() is not None:
             return True
+        _check_server(net)
         if time.time() - last >= CLICK_GAP_S and _server_page(grab()):
             ck(key)
             last = time.time()
@@ -154,19 +165,19 @@ def _enter_server(key: str, log) -> bool:
 
 
 def _click_until_map() -> bool:
-    log = reader()
+    log, net = reader(), reader()       # 一个看进图，一个看连不连得上
     for _ in range(4):
         ck("新系统.开始")
         time.sleep(0.05)
     if not _pick_account():
         return False
-    where = _to_server_page(log)
+    where = _to_server_page(log, net)
     if where != "server":
         return where == "map"
     g = screen.game()
     g.window.measure(g.capture.client())        # 只在登录界面量画布，进图后不再量
     key = _find_server()
-    return key is not None and _enter_server(key, log)
+    return key is not None and _enter_server(key, log, net)
 
 
 def _switch_on(a, xy) -> bool:
@@ -189,7 +200,7 @@ def _shield_after_map() -> None:
 
 
 def login_only() -> bool:
-    """游戏已经停在登录页：登录到屏蔽完成。"""
+    """游戏已经停在登录页：登录到屏蔽完成。连不上服务器时抛 ServerDown。"""
     if not _click_until_map():
         return False
     _shield_after_map()
@@ -214,12 +225,19 @@ def _restart_to_login() -> bool:
 
 
 def refresh_to_shield(max_retries: int = 3) -> bool:
-    """刷新登录：重启游戏，登录，打开屏蔽和静音。失败就再来，最多 max_retries 次。"""
+    """刷新登录：重启游戏，登录，打开屏蔽和静音。失败就再来，最多 max_retries 次。
+
+    连不上服务器时不重启重试，直接返回 False。
+    """
     for k in range(max_retries + 1):
         check_stop("刷新登录")
-        if _restart_to_login() and login_only():
-            mark_refreshed()
-            return True
+        try:
+            if _restart_to_login() and login_only():
+                mark_refreshed()
+                return True
+        except ServerDown:
+            say("连不上游戏服务器，这次不再重启，过一阵再试")
+            return False
         say(f"刷新登录第 {k + 1} 次没成功")
     return False
 
