@@ -8,7 +8,7 @@ import pytest
 
 from pilot.base.config import DATA_DIR
 from pilot.base.stop import Stopped
-from pilot.modes import dailies, release, happy_valley, map_gimmicks
+from pilot.modes import dailies, release, happy_valley
 from pilot.modes import shared
 
 
@@ -39,7 +39,7 @@ class Clock:
 def ui(monkeypatch):
     """假的共用函数。box 是当前弹着的框：None / "one" / "two"。"""
     clock = Clock()
-    for m in (dailies, happy_valley, map_gimmicks):
+    for m in (dailies, happy_valley):
         monkeypatch.setattr(m, "time", clock)
         monkeypatch.setattr(m, "check_stop", lambda *a: None, raising=False)
     s = types.SimpleNamespace(clock=clock, clicks=[], says=[], saves=[], box=None, frame=blank(), on_click=None,
@@ -332,33 +332,6 @@ def test_fish_turning_point():
     assert not happy_valley._fish_ready(None, 940, turn)
 
 
-# ---------- 33 → 34 ----------
-
-def test_gem_gimmick_waits_drags_and_enters(ui, monkeypatch):
-    x0, y0, x1, y1 = map_gimmicks.GEM_BOX
-    hx0, hy0, hx1, hy1 = map_gimmicks.HOLE_BOX
-    ui.frame[y0:y1, x0:x1] = (240, 210, 20)
-    hole = iter([177, 177, 104])
-
-    def grab():
-        if drags:
-            ui.frame[hy0:hy1, hx0:hx1, 1] = next(hole, 104)
-        return ui.frame
-    drags = []
-    fake(monkeypatch, "grab", grab)
-    fake(monkeypatch, "drag", lambda *a: drags.append(a))
-    fake(monkeypatch, "reader", lambda: types.SimpleNamespace(wait_map=lambda m, t: m))
-    monkeypatch.setattr(map_gimmicks, "ensure_cursor_in_game", lambda *a: False)
-    assert map_gimmicks.mystery_passage_to_square()
-    assert len(drags) == 1 and ui.clicks == [map_gimmicks.ENTER_34]
-
-
-def test_gem_not_stable_means_no_drag(ui, monkeypatch):
-    fake(monkeypatch, "drag", lambda *a: pytest.fail("不该拖"))
-    assert map_gimmicks.mystery_passage_to_square() is False
-    assert "gem_not_stable" in ui.saves
-
-
 # ---------- 数据 ----------
 
 def test_template_list_covers_every_template_in_code():
@@ -366,7 +339,7 @@ def test_template_list_covers_every_template_in_code():
     with open(os.path.join(DATA_DIR, "templates_dailies.json"), encoding="utf-8") as f:
         listed = set(json.load(f))
     used = set()
-    for m in (dailies, happy_valley, map_gimmicks):
+    for m in (dailies, happy_valley):
         with open(m.__file__, encoding="utf-8") as f:
             used |= set(re.findall(r'"([\w]+\.png)"', f.read()))
     assert used == listed
@@ -390,5 +363,5 @@ def test_route_runs_through_when_game_cooperates(ui, monthly, monkeypatch, name)
     for k, v in easy.items():
         fake(monkeypatch, k, v)
     monkeypatch.setattr(dailies, "resource", lambda *a, **kw: True)
-    monkeypatch.setattr(map_gimmicks, "mystery_passage_to_square", lambda: True)
+    fake(monkeypatch, "run_step", lambda a, b: True)
     assert getattr(dailies, name)()

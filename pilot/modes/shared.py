@@ -8,6 +8,7 @@ for module, names in {
     "pilot.act.screen": "say save grab click ck wait wait_box_change ui_stable last_map reader game",
     "pilot.act.hands": "hover drag type_text paste_text type_digits",
     "pilot.act.storage": "storage_open close_storage sto_first_page bag2_empty_all",
+    "pilot.act.interact": "run_step",
     "pilot.see.probes": "diff tpl match btn find",
     "pilot.see.battle_view": "in_battle_panel",
     "pilot.see.dialogs": "dlg two_btn two2_btn robot dialog_kind classify victory_open peak_panel_open",

@@ -444,9 +444,7 @@ def a_twins() -> bool:
 
 def a_helka() -> bool:
     """赫尔卡：30 → 33 神秘通道拖宝石 → 34 藤结晶。"""
-    from pilot.modes.map_gimmicks import mystery_passage_to_square
-
-    if not (D.goto_planet("新地图.帕诺星系.赫尔卡星", 30) and go(30, 33) and mystery_passage_to_square()):
+    if not (D.goto_planet("新地图.帕诺星系.赫尔卡星", 30) and go(30, 33) and D.run_step(33, 34)):
         return False
     D.map_ready()
     return ore(34, "藤结晶", to=25)
