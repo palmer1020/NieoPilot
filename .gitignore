@@ -63,3 +63,9 @@ core/test
 
 # Markdown documentation files
 *.md
+
+# pilot 干净版
+!pilot/README.md
+pilot/local.json
+STOP_*
+SOFT_STOP_*
