@@ -80,3 +80,5 @@ def test_shop_cards_are_not_a_dialog(game):
             game.paint((x, y, x + 116, y + 131), (255, 255, 255))
     game.paint((575, 420, 612, 455), (90, 170, 230))
     assert see.classify(screen.grab()) == (None, None)
+
+
