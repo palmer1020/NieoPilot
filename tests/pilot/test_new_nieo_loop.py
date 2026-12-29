@@ -440,11 +440,11 @@ def test_hidden_pets_need_restart(w):
     assert hidden == [W.hide_ids(320)] and w.did == [("刷新",)] and len(w.fights) == 1
 
 
-def test_give_up_after_six_restarts(w):
+def test_give_up_after_six_restarts(w, monkeypatch):
     login.reconnect = lambda **kw: w.did.append(("刷新",)) or False
     w.map = None
     walk.goto_planet = lambda k, to: False
-    walk.goto_other_galaxy = lambda *a: False
+    monkeypatch.setattr(walk, "goto_other_galaxy", lambda *a: False)     # 直接赋值会留到后面的测试里
     run(w)
     assert w.did.count(("刷新",)) == N.MAX_RESTARTS
 
