@@ -132,23 +132,40 @@ def _box_open(a) -> bool:
 
 def open_tab(tab: int = 2) -> bool:
     """打开储存箱并切到第 tab 个标签（1–4）。"""
-    b = D.grab()
-    if not _box_open(b):
-        D.ck("新系统.储存箱")
-        if D.wait_box_change(b, tuple(BOX["打开区"]), 5) is None:
+    if not _box_open(D.grab()):
+        for _ in range(3):      # 刚登录时第一下会被吞掉
+            D.ck("新系统.储存箱")
+            if D.wait(_box_open, 3) is not None:
+                break
+        else:
             D.save("box_not_open")
             D.say("储存箱没开")
             return False
         time.sleep(1.0)
-    for _ in range(2):          # 刚打开时第一下会被吞掉，那样会停在第 1 个标签
+    for _ in range(5):          # 刚打开时连着几下都可能被吞掉
         D.click(BOX["标签x"], BOX["标签y"][tab - 1])
-        time.sleep(0.8)
-    return True
+        if D.wait(lambda a: tab_on(a, tab), 1.5) is not None:
+            time.sleep(0.8)
+            return True
+    D.save("box_tab")
+    D.say(f"储存箱第 {tab} 个标签点不过去")
+    return False
 
 
-def next_page() -> None:
-    D.click(*BOX["下一页"])
-    time.sleep(1.5)
+def tab_on(a, tab: int) -> bool:
+    """第 tab 个标签选中了：它和物品区连成一片，中间没有深蓝分隔线。"""
+    return int(np.asarray(a)[BOX["标签y"][tab - 1], 902][1]) > 120
+
+
+def next_page() -> bool:
+    """翻到下一页。点击常被吞，所以画面没变就再点，点 4 次都没变才算到底，返回 False。"""
+    before = _thumb(D.grab())
+    for _ in range(4):
+        D.click(*BOX["下一页"])
+        if D.wait(lambda a: np.abs(_thumb(a) - before).mean() >= 1.0, 1.5) is not None:
+            time.sleep(0.5)
+            return True
+    return False
 
 
 def close_box() -> None:
@@ -189,11 +206,10 @@ def _thumb(a):
 
 
 def find_fudai(tabs=None, max_pages: int = 12):
-    """逐标签逐页找福袋，返回 (标签, 页, (x, y))；都没有返回 None。翻页后画面连续两次没变才算到底。"""
+    """逐标签逐页找福袋，返回 (标签, 页, (x, y))；都没有返回 None。"""
     for tab in tabs or BOX["福袋先找标签"]:
         if not open_tab(tab):
             return None
-        last, same = None, 0
         for pg in range(1, max_pages + 1):
             check_stop("找福袋")
             _park()
@@ -204,12 +220,8 @@ def find_fudai(tabs=None, max_pages: int = 12):
             for xy in cells():
                 if not empty_cell(a, *xy) and fudai_at(a, *xy):
                     return tab, pg, xy
-            now = _thumb(a)
-            same = same + 1 if last is not None and np.abs(now - last).mean() < 1.0 else 0
-            if same >= 2:
+            if not next_page():
                 break
-            last = now
-            next_page()
     FUDAI_STATE["not_found"] = True
     return None
 

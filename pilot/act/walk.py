@@ -159,6 +159,8 @@ def goto_planet(key: str, target: int) -> bool:
         return True
     if key.count(".") == 2 and world_map_open():
         return goto_other_galaxy(*key.split(".")[1:], target)
+    if world_map_open():
+        ck(key)             # 首页上的地点：地图还开着就是刚才那一下被吞了
     return _arrive(target, log, 10)
 
 

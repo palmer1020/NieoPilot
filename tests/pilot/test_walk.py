@@ -72,3 +72,16 @@ def test_forbidden_spot(game, tmp_path, monkeypatch):
     screen.click(250, 150)
     assert game.clicks == [(150, 150), (250, 150)]
     maps._load.cache_clear()
+
+
+def test_goto_planet_clicks_again_when_swallowed(game):
+    """首页上的地点（实验室）第一下被吞，地图还开着，要再点一次。"""
+    def press(x, y):
+        if (x, y) == point("新系统.地图"):
+            game.paint(walk.WORLD_MAP_OPEN_BOX, walk.WORLD_MAP_OPEN_RGB)
+        elif (x, y) == point("新地图.实验室") and game.clicks.count((x, y)) == 2:
+            game.clear()
+            game.enter_map(5)
+
+    game.on_click = press
+    assert walk.goto_planet("新地图.实验室", 5)
