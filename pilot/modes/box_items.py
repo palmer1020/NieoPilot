@@ -2,6 +2,8 @@
 
 命令行：python -m pilot.modes.box_items look            找福袋、读第 2 标签第 1 页的数字，什么都不用掉
        python -m pilot.modes.box_items fudai <最多几个>  真的用福袋
+       python -m pilot.modes.box_items learn <图名> <12 个数，逗号隔开，空格写 0>
+           教它认数字：look 会把原图存到 logs/box_digits，照着图从左到右、从上到下写数。多教几张才认得全
 """
 import json
 import os
@@ -13,8 +15,9 @@ import time
 
 import numpy as np
 
-from pilot.base.config import DATA_DIR
+from pilot.base.config import DATA_DIR, ROOT
 from pilot.base.stop import Stopped, check_stop
+from pilot.base.store import read_json, write_json
 from pilot.modes import shared as D
 
 with open(os.path.join(DATA_DIR, "weekly.json"), encoding="utf-8") as _f:
@@ -23,6 +26,7 @@ BOX, BAG = _ALL["储存箱"], _ALL["精灵包道具页"]
 PANEL = tuple(BOX["面板"])
 TWO_KINDS = tuple(BOX["使用确认"])
 TPL_DIR = os.path.join(DATA_DIR, "templates")
+SAMPLES = os.path.join(ROOT, "logs", "box_digits")
 TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
 # 最近一次用福袋：xy = 上次用掉的那格；not_found = 所有标签都翻过，确实没有
@@ -367,7 +371,8 @@ def use_all(name: str = "能量吸收器", limit: int = 60, dry: bool = False) -
 # 数字笔画在 1200×700 里只剩 1 像素，要用原始分辨率。模板按物品区 404 像素宽做。
 
 NAT_W = 404
-SL = (53, 41, 28, 16)           # 从个位往前，每位数字的左边
+SL = (53, 41, 28, 16, 3)        # 从个位往前，每位数字的左边。第 5 位是按间距推的，没对过真图
+FIFTH = 0.15                    # 第 5 位贴着图标边，和哪个数字都不够像就当没有
 GW, GH, GR0 = 12, 18, 11        # 一位数字的宽、高、上边
 LR, LC = (9, 31), (52, 58)      # 个位的比对区（行、列）
 DIGIT_FILE = os.path.join(TPL_DIR, "box_digits.npz")
@@ -436,14 +441,17 @@ def read_cell(s, tpl, ci: int):
     if best[1] == "E":
         return "", best[0]
     out = best[1]
-    for k in (1, 2, 3):
+    for k in range(1, len(SL)):
         if not _has(s, k):
             break
         if len(tpl["gen_digit"]) == 0:
             return "?", best[0]
         tries = [((tpl["gen_img"] - _digit(s, k, dx, dy)) ** 2).mean(axis=(1, 2))
                  for dx in (-1, 0, 1) for dy in (-2, -1, 0, 1, 2)]
-        out = str(tpl["gen_digit"][int(np.min(tries, axis=0).argmin())]) + out
+        diff = np.min(tries, axis=0)
+        if k == 4 and diff.min() > FIFTH:
+            break
+        out = str(tpl["gen_digit"][int(diff.argmin())]) + out
     return out, best[0]
 
 
@@ -478,12 +486,33 @@ def train_digits(samples, path: str = None) -> str:
     return path
 
 
+def save_sample():
+    """储存箱开着时，把物品区原图存到 logs/box_digits，等人写上数字。返回文件路径。"""
+    from PIL import Image
+    os.makedirs(SAMPLES, exist_ok=True)
+    path = os.path.join(SAMPLES, time.strftime("%m%d_%H%M%S.png"))
+    Image.fromarray(np.asarray(grab_native()).astype(np.uint8)).save(path)
+    return path
+
+
+def learn(name: str, counts) -> int:
+    """给存过的一张原图写上 12 个数，再用所有写过数的图重做模板。返回用了几张。"""
+    from PIL import Image
+    book = os.path.join(SAMPLES, "counts.json")
+    known = {**read_json(book), os.path.basename(name): list(counts)}
+    pages = [(np.asarray(Image.open(os.path.join(SAMPLES, n)).convert("RGB")), c) for n, c in known.items()]
+    train_digits(pages)
+    write_json(book, known)
+    return len(pages)
+
+
 def read_box_page(tab: int = 2, close: bool = True):
     """打开储存箱某标签第 1 页，返回 12 格数字；没有数字模板时只留截图，返回 None。"""
     if not open_tab(tab):
         return None
     _park()
     D.save(f"box_t{tab}_p1")
+    D.say(f"数字原图：{save_sample()}")
     tpl = digit_templates()
     out = read_page(grab_native(), tpl) if tpl else None
     if close:
@@ -512,10 +541,15 @@ def main(argv=None) -> int:
             return 0 if look() else 1
         if len(argv) == 2 and argv[0] == "fudai" and argv[1].isdigit() and int(argv[1]) > 0:
             return 0 if D.mode_start() and use_fudai(int(argv[1])) > 0 else 1
+        if len(argv) == 3 and argv[0] == "learn":
+            nums = argv[2].split(",")
+            if len(nums) == 12 and all(n.isdigit() for n in nums):
+                D.say(f"学好了，一共用了 {learn(argv[1], [int(n) for n in nums])} 张图")
+                return 0
     except Stopped as e:
         D.say(f"已停下：{e}")
         return 1
-    D.say("用法：python -m pilot.modes.box_items look | fudai <最多几个>")
+    D.say("用法：python -m pilot.modes.box_items look | fudai <最多几个> | learn <图名> <12 个数>")
     return 2
 
 
