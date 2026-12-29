@@ -35,11 +35,23 @@
 | `act/login.py` | `refresh_to_shield` `login_only` `reconnect` `mode_start` `nier_restart_due` |
 | `act/bonus.py` | `bonus_open` `bonus_hold` |
 | `see/maps.py` | `load_map_attr` `load_stand_ok` `map_pt` `map_probe` |
+| `see/battle_view.py` | `battle_frame` `in_battle_panel` `dead_panel` `countdown` `round_probe` `own_dead` `own_hp` `enemy_hp` `skill_states` `scan_capsule_slots` `find_item` 和各面板的 `..._panel_open` |
+| `battle/wild_fight.py` | `WildFight`（`run` `battle_loop` `skill` `capsule` `switch_to` `pp_potion` `big_potion` `escape`）`escape_flow` |
+| `battle/rules.py` | `plan_for` `capsule_order_for` `rare_species_now` `check_gacha_trigger` 和名单 |
+| `modes/new_nieo_loop.py` | `NewNieoLoop` `run_home` |
 | `base/stop.py` | `check_stop` `Stopped` `stop_file` |
 
 - `ck("新系统.地图")` 点具名点位，位置在 `data/points/新系统.json`。
 - 进图判断先 `log = reader()` 再点击，之后 `log.wait_map(图号, 秒数)`。
 - 小图放 `data/templates/`。缺图时 `match` 当作没出现，并提醒一次。
+
+## 对战和野外怎么跑
+
+先开好游戏并登录，再运行 `python -m pilot.run.wild look`。它只看不点，告诉你画面认成了什么。
+其他命令写在 `pilot/run/wild.py` 开头。要停就在根目录建一个 `STOP_NIEO` 文件。
+
+新模式要打架时继承 `WildFight`，只写「这一回合做什么」，传给 `battle_loop`；数回合、换阵亡的精灵、判断打完都不用再写。
+新加一张野外图只改 `data/maps/` 里的数据。
 
 ## 跑测试
 
