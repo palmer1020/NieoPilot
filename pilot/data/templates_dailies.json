@@ -1,0 +1,6 @@
+{
+  "res_once_daily.png": {"box": null, "画面": "106 纳格晶体当天第二次采时弹的单按钮框里「每天只能挖掘」几个字（在 400,290–820,400 里找）", "用在": "dailies.once_daily"},
+  "max_reached_text.png": {"box": [470, 322, 770, 352], "画面": "「每周每天任务的次数达到了最大值」单按钮框的文字", "用在": "dailies.once_daily"},
+  "tired_text.png": {"box": [440, 322, 770, 352], "画面": "欢乐谷游泳当天第二次点跳台，「今天已经很累了」框的文字", "用在": "happy_valley.tired_today"},
+  "wudi_capsule_icon.png": {"box": [806, 276, 850, 318], "画面": "储存箱第 2 个标签第 1 页，无敌精灵胶囊图标（12-17 时在第 6 格）", "用在": "dailies.scan_invincible_capsule"}
+}

@@ -1,0 +1,18 @@
+{
+ "ring_taiji.png": {"box": [803, 328, 843, 368], "画面": "基地，NoNo 面板点 F 后的功能环第 1 页，太极图标", "用在": "base_home.ring_open"},
+ "ys_title_C.png": {"box": [440, 112, 760, 152], "画面": "元神面板「元神赋形进行中」的标题", "用在": "base_home.ys_C"},
+ "ys_x_btn.png": {"box": [862, 125, 912, 165], "画面": "元神面板「进行中」的右上角 X", "用在": "base_home.ys_panel"},
+ "yuanshen_bead_green.png": {"box": [283, 320, 363, 400], "画面": "元神选珠面板，第 1 格是绿暗紫珠的那一页（旧图约第 40 页）", "用在": "base_home.ys_beads"},
+ "yuanshen_bead_purple.png": {"box": [283, 320, 363, 400], "画面": "元神选珠面板第 1 页，第 1 格的紫珠", "用在": "base_home.ys_beads"},
+ "yuanshen_bead_pink.png": {"box": null, "画面": "元神选珠面板里的粉珠，以前没截到过；80×80，以所在格中心 (323/443/563/683/803, 360) 裁", "用在": "base_home.ys_beads"},
+ "ys_absorb_text.png": {"box": null, "画面": "双子阿尔法星 105 点吸能球，单按钮框「元神珠已经吸收了足够的精华能量」的文字，左上角在 (440,312)，右下角没查到", "用在": "base_home.ys_absorb_dlg"},
+ "peiyu_title.png": {"box": [390, 95, 800, 180], "画面": "基地培育仓面板的标题", "用在": "base_home.peiyu_open"},
+ "peiyu_fudanqi_btn.png": {"box": [710, 490, 840, 535], "画面": "培育仓主界面右下「孵蛋器」按钮", "用在": "base_home.peiyu_main"},
+ "pet_info_btns.png": {"box": [480, 519, 720, 559], "画面": "基地里点到精灵弹出的信息卡，底部一排按钮", "用在": "base_home.open_peiyu"},
+ "hatch_s1_lingqu.png": {"box": [545, 403, 646, 434], "画面": "孵蛋器孵化完成时的「领取精灵」按钮", "用在": "base_home.hatch_state"},
+ "hatch_s2_kaishi.png": {"box": [405, 403, 506, 434], "画面": "孵蛋器空着时的「开始孵化」按钮", "用在": "base_home.hatch_state"},
+ "hatch_s3_kuaisu.png": {"box": [540, 368, 652, 400], "画面": "孵蛋器孵化进行中的「快速孵化」按钮", "用在": "base_home.hatch_state"},
+ "hatch_egg_slot_empty.png": {"box": null, "画面": "孵蛋器下方蛋列表第 1 格空着时，左上角在 (407,462)，右下角没查到", "用在": "base_home.has_egg"},
+ "peiyu_qinmi_wujian.png": {"box": [645, 240, 795, 268], "画面": "孵蛋器孵化进行中，亲密度显示「亲密无间」", "用在": "base_home._care"},
+ "breed_list_title.png": {"box": null, "画面": "培育仓点「选择雄性精灵」弹出的小窗标题，左上角在 (548,178)，右下角没查到", "用在": "base_home._pick_in_list"}
+}
