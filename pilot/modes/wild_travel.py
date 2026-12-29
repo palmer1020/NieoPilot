@@ -18,7 +18,7 @@ def do_step(step: dict) -> bool:
         return bool(walk.goto_planet(key, to) or (len(parts) == 3 and walk.goto_other_galaxy(parts[1], parts[2], to)))
     if "interact" in step:
         from pilot.act import interact
-        return bool(interact.run_step(*step["interact"], None))
+        return bool(interact.run_step(*step["interact"]))
     log = S.reader()
     if "loop" in step:
         *pre, a, b, _ = [tuple(p) for p in step["loop"]]
