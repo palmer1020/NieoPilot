@@ -1,10 +1,8 @@
 import datetime as dt
-import json
 
 import pytest
 
 from pilot.base import clock, config, stop
-from pilot.base.region_store import RegionStore
 
 
 def bj(*args):
@@ -48,14 +46,3 @@ def test_game_path_order(tmp_path):
     assert config.game_path({"game_path": str(b)}, {}) == str(b)
     with pytest.raises(FileNotFoundError):
         config.game_path({}, {})
-
-
-def test_region_store(tmp_path):
-    folder = tmp_path / "对战" / "逃跑"
-    folder.mkdir(parents=True)
-    (folder / "面板.json").write_text(json.dumps({"points": [[10, 20], [30, 40]]}), encoding="utf-8")
-    store = RegionStore(str(tmp_path))
-    assert store.require("对战/逃跑/面板").sample_click_point() == (20, 30)
-    assert store.get("对战.面板") is store.get("对战.逃跑.面板")
-    with pytest.raises(KeyError):
-        store.require("没有")

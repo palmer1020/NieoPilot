@@ -1,0 +1,109 @@
+import datetime as dt
+
+import numpy as np
+import pytest
+
+from pilot.act import login, screen
+from pilot.base.points import point
+
+UID = np.random.default_rng(1).integers(0, 255, (14, 60, 3))
+THREE = np.random.default_rng(2).integers(0, 255, (16, 12, 3))
+
+
+class FakeLogin:
+    """开始页 → 选账号 → 选服务器 → 进图。"""
+
+    def __init__(self, game, card=1, server=2):
+        self.game, self.card, self.server, self.page, self.on = game, card, server, "开始", set()
+        game.on_click = self.press
+        self.draw()
+
+    def stamp(self, image, x, y):
+        h, w = image.shape[:2]
+        self.game.screen[y - h // 2:y - h // 2 + h, x - w // 2:x - w // 2 + w] = image
+
+    def draw(self):
+        g = self.game
+        g.clear()
+        if self.page == "选账号":
+            self.stamp(UID, login.CARD_X[self.card], 110)
+        elif self.page == "选服务器":
+            x, y = point("新系统.登录探针")
+            g.paint((x - 5, y - 5, x + 5, y + 5), login.LOGIN_BLUE)
+            self.stamp(THREE, *login.SERVER_DIGIT_XY[self.server])
+        elif self.page == "地图":
+            for key, (x, y) in login.SWITCHES.items():
+                g.paint((x - 3, y - 3, x + 3, y + 3), (230, 90, 30) if key in self.on else (240, 200, 40))
+
+    def press(self, x, y):
+        if self.page == "开始" and (x, y) == point("新系统.开始"):
+            self.page = "选账号"
+        elif self.page == "选账号" and (x, y) == (login.CARD_X[self.card], 280):
+            self.page = "登录中"
+        elif self.page == "登录中" and (x, y) == point("新系统.登录"):
+            self.page = "选服务器"
+        elif self.page == "选服务器" and (x, y) == point(login.SERVER_KEYS[self.server]):
+            self.page = "地图"
+            self.game.enter_map(1)
+        elif self.page == "地图":
+            for key in login.SWITCHES:
+                if (x, y) == point(key):
+                    self.on ^= {key}
+        self.draw()
+
+
+@pytest.fixture
+def images(tmp_path, monkeypatch):
+    from PIL import Image
+
+    monkeypatch.setattr(login, "LOCAL_DIR", str(tmp_path / "local"))
+    (tmp_path / "local" / "accounts").mkdir(parents=True)
+    Image.fromarray(UID.astype("uint8")).save(tmp_path / "local" / "accounts" / "main.png")
+    Image.fromarray(THREE.astype("uint8")).save(tmp_path / "local" / "server_digit_3.png")
+    return tmp_path / "local"
+
+
+@pytest.mark.parametrize("card, server", [(0, 0), (1, 2), (2, 1)])
+def test_refresh_to_shield(game, images, card, server):
+    fake = FakeLogin(game, card, server)
+    assert login.refresh_to_shield()
+    assert screen.last_map() == 1
+    assert fake.on == set(login.SWITCHES)
+    assert game.measured == 1
+    assert not login.nier_restart_due()
+    assert login.nier_restart_due(dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=2))
+
+
+def test_switch_already_on_is_left_alone(game, images):
+    fake = FakeLogin(game)
+    fake.on = {"新系统.屏蔽"}
+    assert login.login_only()
+    assert fake.on == set(login.SWITCHES)
+
+
+@pytest.mark.parametrize("missing", ["accounts/main.png", "server_digit_3.png"])
+def test_never_guesses(game, images, missing):
+    """少了本机截图就不点账号、不点服务器。"""
+    (images / missing).unlink()
+    fake = FakeLogin(game)
+    assert not login.login_only()
+    assert fake.page == ("选账号" if "accounts" in missing else "选服务器")
+
+
+def test_wrong_account_card_is_not_clicked(game, images):
+    fake = FakeLogin(game)
+    fake.stamp = lambda image, x, y: None       # 页面上没有本号的卡片
+    fake.draw()
+    assert not login._pick_account(to=0.5)
+    assert game.clicks == []
+
+
+def test_reconnect_order(monkeypatch):
+    did = []
+    monkeypatch.setattr(login, "refresh_to_shield", lambda: did.append("刷新") or True)
+    monkeypatch.setattr(login, "prep_pets", lambda **k: did.append(("背包", k["follow"])) or True)
+    assert login.reconnect(after_follow=lambda: did.append("计时"))
+    assert did == ["刷新", ("背包", "鱼龙王"), "计时"]
+    did.clear()
+    assert not login.reconnect(check=lambda: "缺东西", tries=2)
+    assert did == ["刷新", "刷新"]

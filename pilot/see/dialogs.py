@@ -1,0 +1,110 @@
+"""认弹框。只看底色和按钮的颜色、位置，不认字。"""
+from typing import Optional, Tuple
+
+from pilot.see.probes import match, mean_rgb, near, px
+
+ONE_OK = DIALOG_1AND1_CONFIRM = (600, 440)
+TWO_OK, TWO_CANCEL = (517, 437), (683, 437)
+TWO2_OK, TWO2_CANCEL = (512, 442), (693, 442)
+TALL_OK = (600, 488)
+VICTORY_CONFIRM = (597, 450)
+PERSON_PANEL_CLOSE = (735, 157)
+
+DIALOG_1AND1_WHITE = ((440, 300), (760, 300))
+PERSON_PANEL_PROBES = (
+    ((722, 157), (27, 126, 226)),    # 关闭按钮外圈蓝
+    ((700, 215), (255, 255, 255)),   # 昵称区白底
+    ((560, 278), (22, 86, 133)),     # 「称号」深蓝条
+    ((470, 380), (255, 255, 255)),   # 战绩白底
+)
+VICTORY_FRAME_PROBES = (((450, 380), (200, 243, 255)), ((750, 380), (200, 243, 255)), ((597, 450), (85, 144, 204)))
+PEAK_PANEL_PROBES = (((560, 340), (10, 95, 188), 40), ((620, 340), (9, 92, 182), 40), ((588, 380), (255, 102, 0), 60))
+
+
+def dialog_1and1_open(a) -> bool:
+    """中间一个「确认」的框。"""
+    if not all(px(a, p).min() >= 240 for p in DIALOG_1AND1_WHITE):
+        return False
+    for p in (ONE_OK, (565, 440)):       # 称号类的框，按钮正中是白字，要看按钮左半
+        r, g, b = px(a, p, 3)
+        if b > 150 and b > r + 40 and g > r:
+            return True
+    return False
+
+
+dlg = dialog_1and1_open
+
+
+def two_btn(a) -> bool:
+    """左确认、右取消（采集、孵化、逃跑）。按钮里有白字，所以比区域平均色。"""
+    return near(mean_rgb(a, (507, 434, 527, 440)), (170, 195, 220), 25) and \
+        near(mean_rgb(a, (677, 434, 697, 440)), (124, 152, 182), 25)
+
+
+def two2_btn(a) -> bool:
+    """另一种左右框（仓库「确认要放生吗」、金豆确认）。"""
+    def blue(x0, x1):
+        p = a[425:460, x0:x1]
+        return ((p[..., 2] > 200) & (p[..., 0] < 140)).mean() > 0.15
+
+    white_between = px(a, (600, 440), 3).min() >= 240        # 单按钮框这里是按钮
+    return bool(white_between and blue(478, 548) and blue(658, 728))
+
+
+def dialog_kind(a) -> Optional[str]:
+    """'two'、'two2' 左右两个按钮；'one' 中间一个确认；'tall' 长条奖励清单；None 没有框。"""
+    if two_btn(a):
+        return "two"
+    if two2_btn(a):
+        return "two2"
+    if dlg(a):
+        return "one"
+    if match(a, "dlg_tall_ok.png", 560, 472, 12):
+        return "tall"
+    return None
+
+
+def peak_panel_open(a) -> bool:
+    """巅峰之战选模式的面板。它也有黄字，不能当成胜利结算。"""
+    return all(near(a[y, x], ref, tol) for (x, y), ref, tol in PEAK_PANEL_PROBES)
+
+
+def victory_open(a) -> bool:
+    if peak_panel_open(a):
+        return False
+    b = a[270:320, 540:660]
+    if int(((b[..., 0] > 220) & (b[..., 1] > 190) & (b[..., 2] < 90)).sum()) <= 500:
+        return False
+    return all(near(px(a, xy), ref, 40) for xy, ref in VICTORY_FRAME_PROBES)     # 黄色地图也有黄像素，要再看框体
+
+
+def person_panel_open(a) -> bool:
+    """点到人物时弹出的资料面板。"""
+    return all(near(px(a, xy), ref, 45) for xy, ref in PERSON_PANEL_PROBES)
+
+
+def loading_open(a) -> bool:
+    """「加载地图」进度面板。会卡在 100% 不动，那时只能刷新。"""
+    bar = mean_rgb(a, (490, 398, 690, 402))
+    return bool((a[426:438, 492:520] > 235).all() and (a[426:438, 680:712] > 235).all()
+                and bar[2] > 120 and bar[0] < 120)
+
+
+def pet_card(a) -> bool:
+    """误点到基地里走动的精灵弹出的信息卡。"""
+    return match(a, "pet_info_btns.png", 480, 519)
+
+
+def robot(a) -> bool:
+    """资源点的黑机器人。"""
+    return int(a[164:174, 332:340].sum(2).max()) <= 40
+
+
+def classify(a) -> Tuple[Optional[str], Optional[Tuple[int, int]]]:
+    """返回 (类型, 点哪)。没框是 (None, None)；两按钮框由各流程自己决定点哪边，这里点哪是 None。"""
+    if victory_open(a):
+        return "胜利结算", VICTORY_CONFIRM
+    if person_panel_open(a):
+        return "人物面板", PERSON_PANEL_CLOSE
+    return {"two": ("两按钮", None), "two2": ("两按钮", None), "one": ("1and1", ONE_OK),
+            "tall": ("长条奖励", TALL_OK)}.get(dialog_kind(a), (None, None))

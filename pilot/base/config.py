@@ -5,7 +5,6 @@ import os
 PILOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(PILOT_DIR)
 DATA_DIR = os.path.join(PILOT_DIR, "data")
-REGIONS_DIR = os.path.join(DATA_DIR, "regions")
 LOCAL_FILE = os.path.join(PILOT_DIR, "local.json")
 
 WINDOW_TITLE = "尼尔号"

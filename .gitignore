@@ -67,6 +67,8 @@ core/test
 # pilot 干净版
 !pilot/README.md
 pilot/local.json
+pilot/local/
+screenshots/
 STOP_*
 SOFT_STOP_*
 logs/

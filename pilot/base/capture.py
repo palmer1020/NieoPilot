@@ -1,4 +1,6 @@
 """截图。向游戏窗口直接要画面，窗口被挡住也能截；最小化时截不到。"""
+import threading
+
 import numpy as np
 
 from pilot.base.config import GAME_LOGIC_H, GAME_LOGIC_W
@@ -26,6 +28,7 @@ class FastGrab:
     def __init__(self, window: GameWindow):
         self.window = window
         self._key = None
+        self._lock = threading.RLock()      # 弹框守护和主流程会同时截图
 
     def grab(self) -> np.ndarray:
         """当前画面：a[y, x] 就是画布坐标 (x, y) 的 RGB。"""
@@ -36,11 +39,12 @@ class FastGrab:
         """整个客户区，RGB，原始大小。"""
         import ctypes
 
-        self._prepare()
-        for _ in range(2):
-            if ctypes.windll.user32.PrintWindow(self._hwnd, self._mem.GetSafeHdc(), PW_CLIENTONLY_FULLCONTENT):
-                raw = np.frombuffer(self._bmp.GetBitmapBits(True), np.uint8)
-                return raw.reshape(self._h, self._w, 4)[..., 2::-1]
+        with self._lock:
+            self._prepare()
+            for _ in range(2):
+                if ctypes.windll.user32.PrintWindow(self._hwnd, self._mem.GetSafeHdc(), PW_CLIENTONLY_FULLCONTENT):
+                    raw = np.frombuffer(self._bmp.GetBitmapBits(True), np.uint8)
+                    return raw.reshape(self._h, self._w, 4)[..., 2::-1]
         raise CaptureError("游戏窗口没有给出画面")
 
     def _prepare(self) -> None:
@@ -68,13 +72,14 @@ class FastGrab:
     def close(self) -> None:
         import win32gui
 
-        if self._key is None:
-            return
-        self._key = None
-        try:
-            win32gui.DeleteObject(self._bmp.GetHandle())
-            self._mem.DeleteDC()
-            self._dc.DeleteDC()
-            win32gui.ReleaseDC(self._hwnd, self._hdc)
-        except Exception:
-            pass    # 窗口已经关掉时，它的 DC 也跟着没了
+        with self._lock:
+            if self._key is None:
+                return
+            self._key = None
+            try:
+                win32gui.DeleteObject(self._bmp.GetHandle())
+                self._mem.DeleteDC()
+                self._dc.DeleteDC()
+                win32gui.ReleaseDC(self._hwnd, self._hdc)
+            except Exception:
+                pass    # 窗口已经关掉时，它的 DC 也跟着没了
