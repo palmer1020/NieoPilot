@@ -22,13 +22,15 @@ from pilot.see.battle_view import (CAPSULE_ROW1, battle_frame, capsule_panel_ope
                                    scan_capsule_slots, skill_panel_open, skill_states, skills_all_grey, switch_icons,
                                    switch_panel_open)
 from pilot.see.colors import enemy_color, enemy_color_stable, own_color
-from pilot.see.dialogs import DIALOG_1AND1_CONFIRM, TWO2_OK, TWO_OK, dialog_1and1_open, dialog_kind, victory_open
+from pilot.see.dialogs import (DIALOG_1AND1_CONFIRM, INVITE_CANCEL, TWO2_OK, TWO_OK, dialog_1and1_open, dialog_kind,
+                               invite_open, victory_open)
 
 __all__ = ["WildFight", "escape_flow", "GACHA_FLAG", "OURS", "PP_MAX", "plan_for"]
 
 STUCK_S = 30.0          # 倒计时一直在或一直不在，超过这么久就是卡死
 OFF_MAP_S = 5.0         # 战斗画面没了这么久还没有地图号，按打完处理
 KEEP_FILMS = 40
+ESCAPE_CLICK = {"one": DIALOG_1AND1_CONFIRM, "two": TWO_OK, "two2": TWO2_OK, "invite": INVITE_CANCEL}
 NUMBER = {1: "一", 2: "二", 3: "三", 4: "四"}
 
 
@@ -57,13 +59,13 @@ def escape_flow(grab, click, press_escape, poll_map=None, emit=screen.say, tries
                 return True, m
             a = grab()
             kind = dialog_kind(a)
-            if kind in ("one", "two", "two2"):
+            if kind in ESCAPE_CLICK:
                 gone = None
                 cur = a[280:460, 440:760]
                 still = box is not None and np.abs(cur - box).mean() < 3
                 box = cur
                 if still and now() - clicked > 1.0:         # 框还在弹出时点会被吞掉
-                    click(*{"one": DIALOG_1AND1_CONFIRM, "two": TWO_OK, "two2": TWO2_OK}[kind])
+                    click(*ESCAPE_CLICK[kind])
                     clicked = now()
             else:
                 box = None
@@ -430,6 +432,10 @@ class WildFight:
                 while now() - t < 0.6 and dialog_1and1_open(self.grab()):
                     time.sleep(0.03)
                 armed = True
+                continue
+            if invite_open(a):
+                self.click(*INVITE_CANCEL)
+                time.sleep(0.3)
                 continue
             down = own_dead(a) and dead_panel(a)
             my_turn = in_battle_panel(a) and (round_probe(a) or skill_panel_open(a))

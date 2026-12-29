@@ -329,13 +329,14 @@ class NewNieoLoop:
         self.pending_recover = [c for c in self.pending_recover if c not in colors]
 
     def full_restart(self, home) -> bool:
-        """刷新登录 → 恢复、首发、跟随 → 走回主图。"""
+        """刷新登录 → 恢复、首发、跟随 → 到点的元神、孵化 → 走回主图。"""
         try:
             self.grab()         # 玩奖金框开着时先等本人处理，不靠刷新跳过
         except CaptureError:
             pass                # 游戏窗口没了，只能重开
         if instance() == "main":
-            if not login.reconnect(lead=LEAD, follow=FOLLOW, heal=TEAM, tries=3):
+            timers = optional("timers")
+            if not login.reconnect(lead=LEAD, follow=FOLLOW, heal=TEAM, tries=3, after_follow=timers and timers.run_if_due):
                 return False
             self._recovered(list(WF.OURS.values()))
         elif not login.reconnect(lead=None, follow=None, tries=3):
@@ -350,7 +351,7 @@ class NewNieoLoop:
     def timers_due(self) -> list:
         """到点的元神、孵化。刷新重来时顺带做；刚试过没做成的，1 小时内不再为它刷新。"""
         timers = optional("timers")
-        return [] if timers is None else [k for k in timers.due() if time.time() - self._timer_tried.get(k, 0) > 3600]
+        return [] if timers is None else [k for k in timers.trigger_now() if time.time() - self._timer_tried.get(k, 0) > 3600]
 
     def mark_timers(self) -> None:
         self._timer_tried.update({k: time.time() for k in self.timers_due()})

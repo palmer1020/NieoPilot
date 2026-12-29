@@ -178,10 +178,12 @@ def w(monkeypatch, tmp_path):
         w.did.append(("刷新",))
         w.battle = w.goto = w.box = None
         w.set_map(w.login_map)
+        if kw.get("after_follow"):
+            kw["after_follow"]()
         return True
 
     put(login, reconnect=reconnect)
-    put(timers, due=lambda: list(w.now_due))
+    put(timers, trigger_now=lambda: list(w.now_due), run_if_due=lambda: w.now_due and w.did.append(("计时",)))
     put(gacha, release_buy_gacha=lambda: w.did.append(("扭蛋",)))
     put(WF, WildFight=FakeFight, PP_MAX={3: 5, 4: 30}, GACHA_FLAG=str(tmp_path / "flag"),
         OURS={"斯特尔": "橄榄", "吉米丽娅": "粉", "该隐": "亮紫", "艾菲德斯": "红"})
@@ -418,7 +420,7 @@ def test_timer_restarts_once(w):
     w.login_map = 320
     w.now_due = ["元神"]
     st = run(w, home=320, rare=True, max_s=100)
-    assert st["restart"] == 1
+    assert st["restart"] == 1 and w.did.count(("计时",)) == 1
 
 
 def test_gacha_flag_between_fights(w, monkeypatch):
