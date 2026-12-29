@@ -13,6 +13,7 @@ VICTORY_CONFIRM = (597, 450)
 PERSON_PANEL_CLOSE = (735, 157)
 
 DIALOG_1AND1_WHITE = ((440, 300), (760, 300))
+DIALOG_1AND1_BODY = ((532, 404), (657, 404), (532, 462), (657, 462))     # 框里这几点至少一点是白的；商店里是商品卡之间的缝
 PERSON_PANEL_PROBES = (
     ((722, 157), (27, 126, 226)),    # 关闭按钮外圈蓝
     ((700, 215), (255, 255, 255)),   # 昵称区白底
@@ -27,6 +28,8 @@ PEAK_PANEL_PROBES = (((560, 340), (10, 95, 188), 40), ((620, 340), (9, 92, 182),
 def dialog_1and1_open(a) -> bool:
     """中间一个「确认」的框。"""
     if not all(px(a, p).min() >= 240 for p in DIALOG_1AND1_WHITE):
+        return False
+    if not any(px(a, p).min() >= 235 for p in DIALOG_1AND1_BODY):
         return False
     for p in (ONE_OK, (565, 440)):       # 称号类的框，按钮正中是白字，要看按钮左半
         r, g, b = px(a, p, 3)
