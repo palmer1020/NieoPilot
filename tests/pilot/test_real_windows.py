@@ -23,6 +23,7 @@ def blue_window():
     root.update()
     w = GameWindow()
     w.hwnd = int(root.wm_frame(), 16)
+    w.redraw = root.update
     yield w
     root.destroy()
 
@@ -34,6 +35,27 @@ def test_capture_a_real_window(blue_window):
         a = capture.grab()
     capture.close()
     assert a.shape == (700, 1200, 3)
+    assert tuple(a[350, 600]) == (0x2F, 0xA7, 0xEE)
+
+
+def test_minimized_window_is_still_found_and_captured(blue_window, monkeypatch):
+    """合上盖子时系统会把游戏最小化。找不到它的话，会以为游戏没开，再启动一个。"""
+    import win32con
+    import win32gui
+
+    monkeypatch.setattr(accounts, "GAME_EXES", {os.path.basename(sys.executable).lower()})
+    win32gui.ShowWindow(blue_window.hwnd, win32con.SW_MINIMIZE)
+    time.sleep(0.3)
+    assert win32gui.IsIconic(blue_window.hwnd)
+    assert blue_window.hwnd in [w[0] for w in accounts.game_windows()]
+    capture = FastGrab(blue_window)
+    capture.grab()
+    for _ in range(5):          # 真游戏自己会重画，这个小窗口要推一下
+        blue_window.redraw()
+        time.sleep(0.1)
+    a = capture.grab()
+    capture.close()
+    assert not win32gui.IsIconic(blue_window.hwnd)
     assert tuple(a[350, 600]) == (0x2F, 0xA7, 0xEE)
 
 

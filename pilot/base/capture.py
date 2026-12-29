@@ -1,8 +1,9 @@
-"""截图。向游戏窗口直接要画面，窗口被挡住也能截；最小化时截不到。"""
+"""截图。向游戏窗口直接要画面，窗口被挡住也能截；最小化了就先放回来再截。"""
 import threading
 
 import numpy as np
 
+from pilot.base import screens
 from pilot.base.config import GAME_LOGIC_H, GAME_LOGIC_W
 from pilot.base.window import GameWindow
 
@@ -54,6 +55,7 @@ class FastGrab:
         hwnd = self.window.hwnd
         if not hwnd or not win32gui.IsWindow(hwnd):
             raise CaptureError("游戏窗口不在了")
+        screens.bring_back(hwnd)
         w, h = self.window.client_size()
         if w <= 0 or h <= 0:
             raise CaptureError("游戏窗口被最小化了")
