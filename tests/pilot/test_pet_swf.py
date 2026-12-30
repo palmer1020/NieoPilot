@@ -106,3 +106,12 @@ def test_cli_refuses_while_game_runs(monkeypatch, capsys):
     monkeypatch.setattr(cli, "game_running", lambda: True)
     monkeypatch.setattr(cli, "PetSwf", lambda: pytest.fail("不该动文件"))
     assert cli.main(["apply"]) == 2
+
+
+def test_each_command_reports_while_working(res):
+    said = []
+    s = P.PetSwf(res, tell=said.append)
+    for work, word in ((s.check, "核对"), (s.apply, "换"), (s.restore, "还原")):
+        said.clear()
+        work()
+        assert said and all(w.startswith(f"正在{word} ") for w in said)
