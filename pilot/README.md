@@ -53,6 +53,23 @@
 新模式要打架时继承 `WildFight`，只写「这一回合做什么」，传给 `battle_loop`；数回合、换阵亡的精灵、判断打完都不用再写。
 新加一张野外图只改 `data/maps/` 里的数据。
 
+## 普通 PetSWF
+
+游戏资源的日常状态。换新电脑、游戏更新后，关掉游戏跑一次 `python -m pilot.run.pet_swf apply`，几分钟跑完再开游戏。
+`check` 只看有没有换好，`restore` 全部还原。
+
+| 项目 | 文件夹（`NieoData/resource/` 下） | 换成什么 |
+|---|---|---|
+| 精灵 | `pet/swf`、`groupFightResource/pet` | 染色毛球，按 `data/furball_colors.json` |
+| 坐骑 | `groupFightResource/flyPet` | 全都不显示 |
+| 对战模型 | `fightResource/pet/swf` | 空白，动画时间不变 |
+| NoNo | `nono/super/nono_1~4`，`nono` 和 `nono/super` 的 `action`、`exp` | 用 nono_5；动作表情改名 `_og` |
+| NPC | `newNpc/multi/4.swf` | 改名 `_og` |
+| 叫声 | `pet/sound` | 改名 `_og`，稀有识别靠它 |
+| 技能特效 | `groupFightResource/skill`、`fightResource/skill` 里的 4 个散文件 | 改名 `_og` |
+
+原版都在旁边的 `_og` 里。客户端程序不动，战斗模块用官方的。
+
 ## 跑测试
 
 ```
