@@ -59,23 +59,63 @@ def world(monkeypatch, tmp_path):
         w.runs.append(" ".join(map(str, argv)))
         (tmp_path / "logs").mkdir(exist_ok=True)
         open(log, "w").close()
-        wild = argv[0] == S.WILD
+        wild = argv[0].startswith(("pilot.run", "x."))
         return FakeProc(None if wild else w.codes.get(argv[0].split(".")[-1], 0))
     monkeypatch.setattr(S.process, "start", start)
     return w
 
 
 @pytest.mark.parametrize("now, want", [
-    (at(5, 10), "rare 320"), (at(5, 20), "nieo 10"), (at(6, 0), "rare 320"),
-    (at(1, 5), "rare 320"), (at(1, 6), "rare 404"), (at(1, 21), "nieo 10"), (at(2, 5), "rare 404"), (at(2, 6), "rare 320"),
+    (at(5, 10), "双塔"), (at(5, 20), "尼奥"), (at(6, 0), "双塔"),
+    (at(1, 5), "双塔"), (at(1, 6), "埃尔特"), (at(1, 21), "尼奥"), (at(2, 5), "埃尔特"), (at(2, 6), "双塔"),
 ])
 def test_what_to_run(world, now, want):
-    assert " ".join(S.desired(now)[1:]) == want
+    assert S.desired(now) == want
 
 
 def test_wusuo_while_income(world, monkeypatch):
     monkeypatch.setattr(S.online_timer, "under_12h", lambda: True)
-    assert S.desired(at(5, 10)) == S.wild("rare", 327)
+    assert S.desired(at(5, 10)) == "乌索"
+
+
+@pytest.fixture
+def alt(world, monkeypatch):
+    """小号，伊特、学习力、病态的命令都有了。"""
+    monkeypatch.setattr(S, "PLAN", S._ALL["alt"])
+    monkeypatch.setattr(S, "COMMANDS", {**S._ALL["命令"], "伊特": ["x.ite"], "病态": ["x.exp"], "学习力": ["x.ev"]})
+    return world
+
+
+def test_alt_day(alt):
+    assert [S.desired(at(5, h)) for h in (3, 6, 17, 18, 20, 21)] == ["学习力", "病态", "病态", "学习力", "伊特", "学习力"]
+    assert S.jobs(at(2, 6)) == []
+
+
+def test_missing_command_is_skipped(world, monkeypatch):
+    monkeypatch.setattr(S, "PLAN", S._ALL["alt"])
+    monkeypatch.setattr(S, "COMMANDS", {**S._ALL["命令"], "伊特": None, "病态": None, "学习力": None})
+    assert S.desired(at(5, 20)) == "双塔"
+
+
+def test_finished_for_today_moves_on(alt):
+    s = S.Scheduler()
+    s.tick()
+    s.child.proc.code = 0
+    s.tick()
+    s.tick()
+    assert alt.runs == ["x.exp", "x.ev"]
+    alt.now = at(6, 6)                      # 新的一天再做
+    s.child.proc.lives = 2
+    s.tick()
+    assert alt.runs[-1] == "x.exp"
+
+
+def test_every_row_is_known():
+    for inst in ("main", "alt"):
+        rows = S._ALL[inst]["时段"]
+        assert {r["跑"] for r in rows} <= set(S._ALL["命令"])
+        assert S._ALL["命令"][S._ALL[inst]["出错改跑"]]
+        assert all(set(r) <= {"从", "到", "周几", "在线不满12小时", "跑", "做完就换"} for r in rows)
 
 
 def test_jobs_by_hour(world):
@@ -124,13 +164,13 @@ def test_falls_back_to_tower_until_next_slot(world):
         s.tick()
         world.t += 100
     s.tick()
-    assert s.child.argv == S.tower()
+    assert s.child.name == "双塔"
     world.now = at(6, 9)
     s.tick()
     world.now = at(6, 20)
     s.child.proc.lives = 2
     s.tick()
-    assert s.child.argv == S.wild("nieo", 10)
+    assert s.child.name == "尼奥"
 
 
 def test_tower_restart_backs_off(world):
@@ -230,3 +270,15 @@ def test_real_child_process(tmp_path):
     p = process.start(["this"], "main", str(log))
     p.popen.wait(20)
     assert not p.alive() and p.code == 0 and "Zen" in log.read_text()
+
+
+def test_guard_waits_longer_when_it_keeps_dying(monkeypatch):
+    t, starts = [1000.0], []
+    monkeypatch.setattr(guard.time, "time", lambda: t[0])
+    monkeypatch.setattr(guard.process, "start", lambda argv, inst, log: starts.append((t[0], inst)) or FakeProc(1))
+    k = guard.Keeper("main")
+    for _ in range(100):
+        k.tick()
+        t[0] += 1
+    assert [round(b[0] - a[0]) for a, b in zip(starts, starts[1:])][:3] == [11, 21, 41]
+    assert guard.accounts_to_run() == ["main"]
