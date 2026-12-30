@@ -5,6 +5,7 @@
        python -m pilot.run.guard resume     停下以后，接着跑
 """
 import ctypes
+import json
 import logging
 import os
 import sys
@@ -12,7 +13,7 @@ import threading
 import time
 
 from pilot.base import process
-from pilot.base.config import ROOT
+from pilot.base.config import DATA_DIR, ROOT
 from pilot.base.stop import stop_file
 
 LOGS = os.path.join(ROOT, "logs")
@@ -52,18 +53,36 @@ def hotkey_loop() -> None:
             stop_all()
 
 
+def accounts_to_run() -> list:
+    """schedule.json 里「自动开的号」。"""
+    with open(os.path.join(DATA_DIR, "schedule.json"), encoding="utf-8") as f:
+        return json.load(f)["自动开的号"]
+
+
+class Keeper:
+    """看着一个号的排程，没在跑就拉起来。它要是一开就退，就越等越久。"""
+
+    def __init__(self, inst: str):
+        self.inst, self.proc, self.wait, self.opened, self.not_before = inst, None, 5, 0.0, 0.0
+
+    def tick(self) -> None:
+        if self.proc is not None:
+            if self.proc.alive():
+                return
+            self.wait = 5 if time.time() - self.opened > 600 else min(600, self.wait * 2)
+            log.info("%s 的排程退出了（码 %s），%s 秒后再开", self.inst, self.proc.code, self.wait)
+            self.proc, self.not_before = None, time.time() + self.wait
+        if time.time() >= self.not_before:
+            self.proc = process.start(["pilot.run.day_scheduler"], self.inst, os.path.join(LOGS, f"day_scheduler_{self.inst}_err.txt"))
+            self.opened = time.time()
+            log.info("已开 %s 的排程", self.inst)
+
+
 def watch() -> None:
-    """排程没在跑就拉起来。它要是一开就退，就越等越久。"""
-    sched, wait, opened = None, 5, 0.0
+    keepers = [Keeper(inst) for inst in accounts_to_run()]
     while True:
-        if sched is None or not sched.alive():
-            if sched is not None:
-                wait = 5 if time.time() - opened > 600 else min(600, wait * 2)
-                log.info("排程退出了（码 %s），%s 秒后再开", sched.code, wait)
-                time.sleep(wait)
-            sched = process.start(["pilot.run.day_scheduler"], "main", os.path.join(LOGS, "day_scheduler_err.txt"))
-            opened = time.time()
-            log.info("已开排程")
+        for k in keepers:
+            k.tick()
         time.sleep(5)
 
 

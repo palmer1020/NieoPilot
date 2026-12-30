@@ -194,17 +194,21 @@ def open_nono_ring() -> bool:
     return False
 
 
-def _ring_first_page() -> bool:
-    """功能环翻到第 1 页。第 2 页同一个位置是别的功能，不翻回来会点错。"""
-    if ring_page(D.grab()) != 2:
+def ring_to(page: int) -> bool:
+    """功能环翻到第 1 或第 2 页。两页同一个位置是不同的功能，不翻对会点错。"""
+    if ring_page(D.grab()) == page:
         return True
-    D.click(*PANEL["上一页"])
-    if D.wait(lambda a: ring_page(a) == 1, 3.0) is None:
-        D.save("ring_not_p1")
-        D.say("NoNo 功能环翻不回第 1 页")
+    D.click(*PANEL["上一页" if page == 1 else "翻到第二页"])
+    if D.wait(lambda a: ring_page(a) == page, 3.0) is None:
+        D.save(f"ring_not_p{page}")
+        D.say(f"NoNo 功能环翻不到第 {page} 页")
         return False
     wait_panel_still(2.0)
     return True
+
+
+def _ring_first_page() -> bool:
+    return ring_page(D.grab()) != 2 or ring_to(1)
 
 
 # ---------- 元神赋形 ----------
@@ -244,7 +248,7 @@ def ys_A(a) -> bool:
     return ys_panel(a) and not ys_C(a) and not ys_B(a)
 
 
-def _to_nono_ring() -> bool:
+def to_nono_ring() -> bool:
     return a_base() and a_uncover_nono() and open_nono_ring()
 
 
@@ -273,7 +277,7 @@ def a_yuanshen(refresh: bool = True) -> bool:
     absorbed = False
     for _ in range(5):
         check_stop()
-        if not _to_nono_ring() or not _ring_first_page():
+        if not to_nono_ring() or not _ring_first_page():
             return False
         D.click(*PANEL["元神赋形"])
         a = D.wait(lambda a: ys_C(a) or ys_B(a) or ys_panel(a), 5)

@@ -6,12 +6,12 @@ from typing import List, Optional
 
 import numpy as np
 
-from pilot.act.dialogs import clear_dialogs
+from pilot.act.dialogs import handle_dialogs
 from pilot.act.screen import ck, grab, save, say, wait
 from pilot.base.config import ROOT
 from pilot.base.stop import instance
 from pilot.see.colors import PAL, avatar_counts
-from pilot.see.dialogs import dlg
+from pilot.see.dialogs import dialog_kind
 from pilot.see.probes import mean_rgb, near
 
 SLOT_NAMES = "一二三四五六"
@@ -199,8 +199,8 @@ def recover_slot(slot: int) -> bool:
             return False
         color = slot_colors()[slot - 1]
         ck("精灵背包.精灵恢复")
-        if wait(dlg, 3.0) is not None:
-            clear_dialogs(quiet=0.8)
+        if wait(lambda a: dialog_kind(a) is not None, 3.0) is not None:
+            handle_dialogs(two="confirm")       # 没有超能 NoNo 的号，会先问要不要花 20 赛尔豆
             if color == PET_COLOR["斯特尔"]:
                 reset_stel_pp()
             return True

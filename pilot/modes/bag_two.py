@@ -1,8 +1,10 @@
-"""从精英仓库把一队精灵取进背包二。认精灵看序号，不看颜色，因为仓库里有同色的。"""
+"""从仓库取精灵进背包、把精灵放回仓库。认精灵看序号，不看颜色，因为仓库里有同色的。"""
 import time
 
+from pilot.base.stop import check_stop
 from pilot.modes import release
 from pilot.modes import shared as D
+from pilot.see.colors import PET_COLORS
 
 TEAM = tuple(release.DATA["背包二"])
 ELITE_TAB, ALL = (690, 120), (388, 535)
@@ -56,6 +58,40 @@ def take_team(team) -> bool:
             continue
         seen = {p: q - (q > k) for p, q in seen.items()}        # 取走一只，后面的往前挪一格
     return D.close_storage() and ok
+
+
+def take_pets(ids, n: int, cat: str = "全部精灵", check=None, max_pages: int = release.MAX_PAGES) -> int:
+    """从普通仓库取 n 只序号在 ids 里的进现在这个背包（要有空位），返回取了几只。取完关仓库，背包留着开。
+
+    先按颜色挑格子再点开读序号。同一页从后往前取，前面的格子不会挪位。check()：选中以后额外的核对，返回 False 就跳过这只。
+    """
+    colors, got = {PET_COLORS.get(i) for i in ids}, 0
+    if not release.open_cat(cat):
+        return 0
+    for _ in range(max_pages):
+        check_stop("仓库取精灵")
+        cols = release.stable_colors()
+        if not cols:
+            break
+        for k in [k for k in range(27, -1, -1) if cols[k] in colors]:
+            if got < n and release.cell_id(k) in ids and (check is None or check()):
+                if not _take(ids, k):
+                    D.close_storage()
+                    return got
+                got += 1
+        if got >= n or None in cols or not release.page_click(release.XY["下一页"]):
+            break
+    D.close_storage()
+    return got
+
+
+def put_back(slot: int) -> bool:
+    """背包开着，把这一格放回仓库。后面的会往前挪一格。"""
+    before = [c for c in D.slot_colors() if c]
+    if not D.select_slot(slot):
+        return False
+    D.ck("精灵背包.放回仓库")
+    return D.wait(lambda a: len([c for c in D.slot_colors(a) if c]) == len(before) - 1, 3) is not None
 
 
 def restore_bag2() -> bool:
