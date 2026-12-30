@@ -1,6 +1,4 @@
 """野外模式：不开游戏，用假画面、假时间、假动作测。"""
-import importlib
-import sys
 import types
 
 import numpy as np
@@ -9,25 +7,16 @@ import pytest
 from pilot.modes import wild_maps as W
 from pilot.see.colors import PAL
 
-# 别的线程还没写完的模块先用空模块顶上，下面会把用到的函数都换成假的
-for name in ("pilot.see.battle_view", "pilot.see.dialogs", "pilot.see.maps", "pilot.act.screen", "pilot.act.walk", "pilot.act.bag",
-             "pilot.act.login", "pilot.battle.wild_fight", "pilot.modes.timers", "pilot.modes.gacha"):
-    try:
-        importlib.import_module(name)
-    except ModuleNotFoundError:
-        mod = types.ModuleType(name)
-        mod.in_battle_panel = mod.round_probe = None
-        sys.modules[name] = mod
-        parent, _, leaf = name.rpartition(".")
-        setattr(importlib.import_module(parent), leaf, mod)
+from pilot.act import bag, login, screen, walk
+from pilot.base import accounts, stop
+from pilot.battle import wild_fight as WF
+from pilot.modes import engage as E
+from pilot.modes import spawn_scan, wild_travel
+from pilot.modes import new_nieo_loop as N
+from pilot.see import dialogs, maps
 
-from pilot.act import bag, login, screen, walk  # noqa: E402
-from pilot.base import accounts, stop  # noqa: E402
-from pilot.battle import wild_fight as WF  # noqa: E402
-from pilot.modes import engage as E  # noqa: E402
-from pilot.modes import gacha, spawn_scan, timers, wild_travel  # noqa: E402
-from pilot.modes import new_nieo_loop as N  # noqa: E402
-from pilot.see import dialogs, maps  # noqa: E402
+# 定时和扭蛋由日常那边写，这里只用假的，不放进 sys.modules，免得漏到别的测试
+timers, gacha = types.SimpleNamespace(), types.SimpleNamespace()
 
 STAND = {10: [(540, 480)], 11: [(720, 410)], 320: [(690, 575)]}
 
@@ -184,6 +173,7 @@ def w(monkeypatch, tmp_path):
         return True
 
     put(login, reconnect=reconnect)
+    put(N, optional={"timers": timers, "gacha": gacha}.get)
     put(timers, trigger_now=lambda: list(w.now_due), run_if_due=lambda: w.now_due and w.did.append(("计时",)))
     put(gacha, release_buy_gacha=lambda: w.did.append(("扭蛋",)))
     put(WF, WildFight=FakeFight, PP_MAX={3: 5, 4: 30}, GACHA_FLAG=str(tmp_path / "flag"),
