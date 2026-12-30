@@ -22,7 +22,7 @@ for name in ("pilot.see.battle_view", "pilot.see.dialogs", "pilot.see.maps", "pi
         setattr(importlib.import_module(parent), leaf, mod)
 
 from pilot.act import bag, login, screen, walk  # noqa: E402
-from pilot.base import stop  # noqa: E402
+from pilot.base import accounts, stop  # noqa: E402
 from pilot.battle import wild_fight as WF  # noqa: E402
 from pilot.modes import engage as E  # noqa: E402
 from pilot.modes import gacha, spawn_scan, timers, wild_travel  # noqa: E402
@@ -154,6 +154,7 @@ def w(monkeypatch, tmp_path):
         def __init__(self, grab, poll_map, emit, pp, home, mode, dry):
             self.poll_map, self.pp, self.mode = poll_map, pp, mode
             self.recover, self.caught, self.stuck, self.out_of_capsules = [], False, False, False
+            self.enemy, self.plan, self.outcome, self.used = "紫", "skill4", "击败", {}
 
         def run(self):
             for k, v in (w.outcomes.pop(0) if w.outcomes else {}).items():
@@ -187,6 +188,7 @@ def w(monkeypatch, tmp_path):
     put(gacha, release_buy_gacha=lambda: w.did.append(("扭蛋",)))
     put(WF, WildFight=FakeFight, PP_MAX={3: 5, 4: 30}, GACHA_FLAG=str(tmp_path / "flag"),
         OURS={"斯特尔": "橄榄", "吉米丽娅": "粉", "该隐": "亮紫", "艾菲德斯": "红"})
+    monkeypatch.setattr(accounts, "LOGS_DIR", str(tmp_path / "logs"))
     monkeypatch.setattr(stop, "ROOT", str(tmp_path))
     monkeypatch.setenv("NIEO_INSTANCE", "main")
     w.tmp = tmp_path
