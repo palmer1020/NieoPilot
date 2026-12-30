@@ -16,7 +16,7 @@ for module, names in {
     "pilot.act.walk": "xxabb crazy_click goto_click walk map_arrived map_ready open_world_map goto_planet "
                       "goto_other_galaxy",
     "pilot.act.bag": "bag_open open_bag select_slot recover_slot hp_ratios bag_which ensure_bag slot_colors bag_to bag_ok set_first "
-                     "prep_pets heal_page1 follow follow_fish bag2_open close_bag",
+                     "prep_pets check_bags heal_page1 follow follow_fish bag2_open close_bag",
     "pilot.act.login": "a_refresh refresh_to_shield reconnect mode_start nier_restart_due",
     "pilot.act.bonus": "bonus_open bonus_hold",
     "pilot.see.maps": "load_map_attr load_stand_ok map_pt map_probe",
@@ -24,7 +24,7 @@ for module, names in {
     "pilot.modes.wild_travel": "goto_home",
     "pilot.modes.box_items": "read_digits",
     "pilot.modes.dailies": "prep_for",
-    "pilot.modes.bag_two": "restore_bag2 take_team",
+    "pilot.modes.bag_two": "restore_bag2 reset_bag2 own_team_start take_team",
 }.items():
     SOURCES.update({n: (module, n) for n in names.split()})
 SOURCES["WF"] = ("pilot.battle.wild_fight", None)

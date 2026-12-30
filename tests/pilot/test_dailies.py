@@ -162,18 +162,20 @@ def test_bad_range_runs_nothing(ui, steps):
 # ---------- 背包 ----------
 
 def test_yilu_prep_shares_the_follow_opening(ui, monkeypatch):
+    opening = []
+    monkeypatch.setitem(vars(shared), "check_bags", lambda **kw: opening.append(kw) or True)
     monkeypatch.setattr(dailies, "instance", lambda: "main")
     assert dailies.a_follow()
-    assert ui.preps[0]["lead"] == "斯特尔" and ui.preps[0]["follow"] == "鱼龙王"
-    assert dailies.prep_for("依卢") and len(ui.preps) == 1
-    assert dailies.prep_for("依卢") and len(ui.preps) == 2      # 只省一次
+    assert opening[0]["bag2"] and opening[0]["heal"] == ["斯特尔", "吉米丽娅", "该隐"]
+    assert opening[0]["repair"] is shared.reset_bag2
+    assert dailies.prep_for("依卢") and not ui.preps
+    assert dailies.prep_for("依卢") and len(ui.preps) == 1      # 只省一次
 
 
-def test_alt_only_sets_follow(ui, monkeypatch):
+def test_alt_has_no_yilu_ready(ui, monkeypatch):
+    monkeypatch.setitem(vars(shared), "check_bags", lambda **kw: True)
     monkeypatch.setattr(dailies, "instance", lambda: "alt")
-    assert dailies.a_follow()
-    assert ui.preps == [{"bag": 1, "follow": "鱼龙王"}]
-    assert dailies.BAG["ready"] is None
+    assert dailies.a_follow() and dailies.BAG["ready"] is None
 
 
 def test_lanlan_win_prep_covers_tower_until_bag_changes(ui):

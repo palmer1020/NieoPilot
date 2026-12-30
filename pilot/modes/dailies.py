@@ -88,12 +88,13 @@ def a_refresh() -> bool:
 
 
 def a_follow() -> bool:
-    """开局一次：鱼龙王身边跟随，整个日常有效。大号同一次开背包顺便备好依卢。"""
-    if instance() != "main":
-        return prep(bag=1, follow="鱼龙王")
-    if not prep(**DATA["准备"]["依卢"], follow="鱼龙王"):
+    """开局一次：核对背包二和背包一，跟随，整个日常有效。大号同一次开背包顺便备好依卢；背包二不对就重新放。"""
+    BAG["ready"] = None
+    BAG["opens"] += 1
+    if not D.check_bags(heal=DATA["准备"]["依卢"]["heal"], bag2=True, repair=D.reset_bag2):
         return False
-    BAG["ready"] = "依卢"
+    if instance() == "main":
+        BAG["ready"] = "依卢"
     return True
 
 

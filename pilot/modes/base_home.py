@@ -695,7 +695,7 @@ def breed_bag2_ready() -> bool:
     if not ok:
         D.save("breed_bag2")
         D.say("出蛋：背包二不是原来 6 只，还原")
-        ok = D.bag2_empty_all() and D.restore_bag2() and D.wait(same, 4) is not None
+        ok = D.reset_bag2() and D.wait(same, 4) is not None
     D.ck("精灵背包.关闭精灵背包")
     time.sleep(0.6)
     return bool(ok)

@@ -79,7 +79,7 @@ def week_key(now=None) -> str:
 
 def load_state() -> dict:
     """换了周就把次数清零，练到哪留着。"""
-    st = {"week": None, "wins": 0, "per_win": None, "pets": {}, **read_json(_state_file())}
+    st = {"week": None, "wins": 0, "per_win": None, "pets": {}, "elite": [], **read_json(_state_file())}
     if st["week"] != week_key():
         st["week"], st["wins"] = week_key(), 0
     return st
@@ -181,11 +181,13 @@ def pick() -> list:
 
 
 def _collect_if_low(pid: int, new: bool) -> bool:
-    """取之前的核对：没满级。第一次练的收进精英收藏，再点一下会变成取消，所以只对没练过的点。"""
+    """取之前的核对：没满级。没收过的收进精英收藏，再点一下会变成取消，所以只对没点过的点。"""
     if (storage_lv() or 100) >= 100:
         return False
     if new:
         D.click(*PICK["精英收藏"])
+        st = load_state()
+        write_json(_state_file(), {**st, "elite": [*st["elite"], pid]})     # 马上记，中途停了下次也不会再点
         D.clear_dialogs(quiet=0.8, first_to=2)
         return release.read_twice(release.read_id) == pid
     return True
@@ -247,14 +249,18 @@ def prep(go: bool) -> bool:
         if pets:
             D.say("挑到：", pets, "。真要放进背包喂经验就加 --go")
         return bool(pets)
+    if not D.mode_start():
+        D.say("开局没弄好。背包一要是还放着上次练的，先跑 restore")
+        return False
     if not _swap(TEAM_IDS):
         D.say("背包里没配齐带队三只")
         return False
-    pets, old = pick(), load_state()["pets"]
+    pets, st = pick(), load_state()
+    old, elite = st["pets"], {*map(int, st["pets"]), *st["elite"]}
     if not pets:
         return False
     for p in pets:
-        if not bag_two.take_pets({p["id"]}, 1, check=lambda p=p: _collect_if_low(p["id"], str(p["id"]) not in old)):
+        if not bag_two.take_pets({p["id"]}, 1, check=lambda p=p: _collect_if_low(p["id"], p["id"] not in elite)):
             D.say(f"{p['id']} 没取出来")
             return False
     rows = read_bag()
@@ -531,10 +537,16 @@ def main(argv=None) -> int:
             D.say("截图：", D.save("exp_look"))
             return 0 if ok else 1
         if cmd in ("prep", "restore"):
-            return 0 if (prep(go) if cmd == "prep" else restore()) else 1
+            return 0 if (prep(go) if cmd == "prep" else D.own_team_start() and restore()) else 1
         if cmd == "onehp":
             return 0 if make_one_hp() else 1
-        return run(int(limit))
+        if not in_hours(FIGHT_MIN):
+            D.say("现在不在能打的时段")
+            return 1
+        if load_state()["wins"] >= DATA["每周几场"]:
+            D.say("这周打满了")
+            return 0
+        return run(int(limit)) if D.own_team_start() else 1
     except Stopped as e:
         D.say("停：", e)
         return 1

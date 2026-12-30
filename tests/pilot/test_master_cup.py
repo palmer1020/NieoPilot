@@ -15,7 +15,7 @@ MON = dt.date(2026, 12, 28)
 
 @pytest.fixture
 def cup(tmp_path, monkeypatch):
-    g = SimpleNamespace(results=[], fought=[], entered=True, recovers=0, screen=None, due=[])
+    g = SimpleNamespace(results=[], fought=[], entered=True, recovers=0, screen=None, due=[], starts=[])
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps({"weeks": {MON.isoformat(): {"机械系": 1, "战斗系": 2}},
                                 "cycle_start": "2027-01-04", "cycle": [{"战斗系": 40}, {"飞行系": 40}, {"机械系": 40}]}),
@@ -36,7 +36,8 @@ def cup(tmp_path, monkeypatch):
         return True
     for name, f in {"say": lambda *a: None, "save": lambda *a: None, "grab": lambda: None, "click": lambda *a: None,
                     "map_ready": lambda: True, "prep_pets": lambda **k: True, "clear_dialogs": lambda **k: 0,
-                    "nier_restart_due": lambda: bool(g.due and g.due.pop()), "reconnect": reconnect}.items():
+                    "nier_restart_due": lambda: bool(g.due and g.due.pop()), "reconnect": reconnect,
+                    "mode_start": lambda **k: g.starts.append(k) or True}.items():
         monkeypatch.setitem(vars(shared), name, f)
     monkeypatch.delenv("NIEO_INSTANCE", raising=False)
     return g
@@ -63,6 +64,7 @@ def test_real_plan_names_are_valid():
 def test_only_wins_count(cup):
     cup.results = ["lose", "win", "escape", "win", "win"]
     assert mc.week_session() == {"won": 3, "left": 0}
+    assert len(cup.starts) == 1 and cup.starts[0]["bag2"] and not cup.recovers      # 开局刷新一次，核对背包二
     assert cup.fought == ["战斗系"] * 4 + ["机械系"]
 
 

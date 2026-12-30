@@ -191,13 +191,14 @@ def furnace(monkeypatch, results, pairs=2):
     monkeypatch.setattr(R, "close_pod", lambda: None)
     monkeypatch.setattr(R, "fuse_once", lambda recipe, trait: log["fuse"].append(trait) or results[len(log["fuse"]) - 1])
     monkeypatch.setattr(R, "restore", lambda: log.__setitem__("restored", log["restored"] + 1) or True)
-    patch(monkeypatch, grab=lambda: None, dialog_kind=lambda a: None, clear_dialogs=lambda **k: 0)
+    patch(monkeypatch, grab=lambda: None, dialog_kind=lambda a: None, clear_dialogs=lambda **k: 0,
+          mode_start=lambda: log.__setitem__("started", log.get("started", 0) + 1) or True)
     return log
 
 
 def test_run_retries_failure_once(monkeypatch):
     log = furnace(monkeypatch, ["失败", "珠子", "失败", "失败"])
-    assert R.run("西格", 2, go=True) and len(log["fuse"]) == 4 and log["restored"] == 1
+    assert R.run("西格", 2, go=True) and len(log["fuse"]) == 4 and log["restored"] == 1 and log["started"] == 1
 
 
 def test_run_stops_and_restores(monkeypatch):
@@ -207,7 +208,7 @@ def test_run_stops_and_restores(monkeypatch):
 
 def test_default_never_fuses(monkeypatch):
     log = furnace(monkeypatch, [])
-    assert R.main(["run", "西格"]) == 0 and not log["fuse"] and not log["restored"]
+    assert R.main(["run", "西格"]) == 0 and not log["fuse"] and not log["restored"] and "started" not in log
     monkeypatch.setenv("NIEO_INSTANCE", "main")
     assert R.main(["run", "西格", "--go"]) == 0 and not log["fuse"]      # 大号还关着
     assert R.main(["run", "没有这个", "--go"]) == 2 and R.main([]) == 2

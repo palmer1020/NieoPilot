@@ -117,6 +117,7 @@ def world(now, monkeypatch):
         return f
 
     def prep(bag=1, **kw):
+        assert "follow" not in kw           # 跟随登录时设过
         log.append(f"背包{bag}")
         return res["bag2"] if bag == 2 else True
 

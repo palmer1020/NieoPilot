@@ -8,7 +8,7 @@ from pilot.see.colors import PET_COLORS
 
 @pytest.fixture(autouse=True)
 def quiet(monkeypatch, tmp_path):
-    for name in ("say", "save", "click", "clear_dialogs", "open_bag", "close_bag", "ensure_bag", "close_storage", "set_first", "follow_fish"):
+    for name in ("say", "save", "click", "clear_dialogs", "open_bag", "close_bag", "ensure_bag", "close_storage", "set_first", "follow_fish", "mode_start"):
         monkeypatch.setitem(vars(shared), name, lambda *a, **k: True)
     monkeypatch.setattr(X, "_state_file", lambda: str(tmp_path / "exp.json"))
     monkeypatch.setattr(X, "tesseract_path", lambda: "tesseract")
@@ -120,4 +120,4 @@ def test_collect_only_once(monkeypatch):
     monkeypatch.setattr(X, "storage_lv", lambda: 16)
     monkeypatch.setattr(X.release, "read_twice", lambda f: 366)
     assert X._collect_if_low(366, new=False) and not clicks
-    assert X._collect_if_low(366, new=True) and clicks == [tuple(X.PICK["精英收藏"])]
+    assert X._collect_if_low(366, new=True) and X.load_state()["elite"] == [366] and clicks == [tuple(X.PICK["精英收藏"])]

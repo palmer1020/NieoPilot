@@ -304,11 +304,11 @@ def fill_bag(recipe: str, n: int) -> int:
 
 
 def restore() -> bool:
-    """剩下的放回仓库；大号把背包二的 6 只取回来，再切回背包一跟随。"""
-    ok = D.bag2_open() and D.bag2_empty_all()
+    """剩下的放回仓库；大号把背包二的 6 只取回来，再切回背包一。跟随开局设过，不再点。"""
     if instance() == "main":
-        ok = ok and D.restore_bag2()
-        ok = D.follow_fish() and ok
+        ok = D.reset_bag2()
+        return D.prep_pets(bag=1) and ok
+    ok = D.bag2_open() and D.bag2_empty_all()
     return D.close_bag() and ok
 
 
@@ -322,6 +322,8 @@ def run(recipe: str, pairs: int = MAX_PAIRS, go: bool = False) -> bool:
     if next_trait(recipe, st) is None:
         D.say("每组的粉珠都够了，先孵开看特性")
         return True
+    if not D.mode_start():
+        return False
     results = []
     try:
         for _ in range(fill_bag(recipe, pairs)):
@@ -411,6 +413,8 @@ def main(argv=None) -> int:
         if cmd == "run":
             return 0 if run(recipe, int(rest[0]) if rest else MAX_PAIRS, go) else 1
         if cmd == "pink":
+            if T.pink_pending() and not D.mode_start():
+                return 1
             D.say(f"吸满 {absorb_pink()} 颗，还有 {T.pink_pending()} 颗")
             return 0 if T.pink_pending() == 0 else 1
         st = load_state(recipe)

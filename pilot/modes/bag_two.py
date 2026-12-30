@@ -1,7 +1,8 @@
 """从仓库取精灵进背包、把精灵放回仓库。认精灵看序号，不看颜色，因为仓库里有同色的。"""
 import time
 
-from pilot.base.stop import check_stop
+from pilot.act.bag import PET_COLOR
+from pilot.base.stop import check_stop, instance
 from pilot.modes import release
 from pilot.modes import shared as D
 from pilot.see.colors import PET_COLORS
@@ -97,3 +98,26 @@ def put_back(slot: int) -> bool:
 def restore_bag2() -> bool:
     """把背包二原来的 6 只取回来。"""
     return take_team(TEAM)
+
+
+def reset_bag2() -> bool:
+    """清空背包二，再把原来的 6 只取回来。先确认开着的是背包二，免得清了背包一。取完背包留着开。"""
+    return D.bag2_open() and D.bag2_empty_all() and D.restore_bag2()
+
+
+def own_team_start() -> bool:
+    """背包一放着要练的精灵时的开局：刷新登录，再让鱼龙王（小号是亨姆）跟随。
+
+    和 mode_start 的差别：不核对那 6 只，不动首发；要跟随的不在背包里就不跟。
+    """
+    if not D.reconnect(lead=None, follow=None):
+        return False
+    pet = {"main": "鱼龙王", "alt": "亨姆"}.get(instance())
+    if pet is None:
+        return True
+    if not (D.open_bag() and D.bag_to(1)):
+        return False
+    if D.slot_colors().count(PET_COLOR[pet]) != 1:
+        D.say(f"{pet} 不在背包里，不设跟随")
+        return D.close_bag()
+    return D.follow(pet, 1)

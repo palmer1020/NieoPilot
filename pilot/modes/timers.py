@@ -195,7 +195,7 @@ def trigger_now(now=None) -> list:
 # ---------- 做 ----------
 
 def _hatch(say, breed) -> bool:
-    """孵化前切背包二（出蛋的两只在里面），不管成不成都切回背包一。"""
+    """孵化前切背包二（出蛋的两只在里面），不管成不成都切回背包一。跟随登录时设过，不再点。"""
     from pilot.modes import base_home
 
     if D.prep_pets(bag=2):
@@ -203,7 +203,7 @@ def _hatch(say, breed) -> bool:
     else:
         say("[计时] 切不到背包二，这次不孵化")
         ok = False
-    if not D.prep_pets(bag=1, lead="斯特尔", follow="鱼龙王"):
+    if not D.prep_pets(bag=1, lead="斯特尔"):
         say("[计时] 切不回背包一")
         ok = False
     return ok

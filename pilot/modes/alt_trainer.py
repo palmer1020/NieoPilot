@@ -3,7 +3,7 @@
 命令行：python -m pilot.modes.alt_trainer look            只看：背包里每只要配成什么，不发指令
        python -m pilot.modes.alt_trainer bag             背包里推荐表有的都配一遍
        python -m pilot.modes.alt_trainer give 832 599    领这几只，配好放回仓库（背包要先清空）
-只在测试服用。登录的不是 2 号服就不发，免得指令发到正式服的聊天里。
+真配之前先刷新登录。只在测试服用。登录的不是 2 号服就不发，免得指令发到正式服的聊天里。
 退出码：0 = 全部配好，1 = 有没配好的，2 = 命令写错。
 
 指令只改背包第一格，所以每只先设成首发。配完读面板核对，对不上再配一次。
@@ -160,7 +160,7 @@ def main(argv=None) -> int:
             for pid in bag_ids():
                 D.say(pid, goal(pid) if pid else "序号没认准")
             return 0
-        if not on_test_server():
+        if not (on_test_server() and D.refresh_to_shield()):
             return 1
         return 0 if (do_bag() if cmd == "bag" else do_give([int(x) for x in rest])) else 1
     except (Stopped, RuntimeError) as e:

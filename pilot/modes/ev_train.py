@@ -339,6 +339,22 @@ def run_all(left: int, skills) -> bool:
     return True
 
 
+def start(slot=None):
+    """开局刷新登录。登录后游戏会打乱格子，所以先记下第 slot 格是谁，登录完再找它在第几格。"""
+    ids = bag_ids() if slot else []
+    pid = ids[slot - 1] if slot else None
+    if slot and (pid is None or ids.count(pid) != 1):
+        raise Halt(f"第 {slot} 格是 {pid}，背包 {ids}：序号没读出来，或者有两只一样的")
+    if not D.own_team_start():
+        raise Halt("开局没弄好")
+    if not slot:
+        return None
+    now = bag_ids()
+    if now.count(pid) != 1:
+        raise Halt(f"登录后背包 {now}，找不到 {pid}")
+    return now.index(pid) + 1
+
+
 # ---------- 命令行 ----------
 
 def parse(argv: list) -> tuple:
@@ -392,6 +408,7 @@ def main(argv=None) -> int:
                 raise Halt("学习力没读出来")
             D.say("下一步：", Trainer(target, opt["left"], opt["as_id"]).step(pet))
             return 0
+        slot = start(slot if cmd == "run" else None)
         if cmd == "all":
             return 0 if run_all(opt["left"], opt["skills"]) else 1
         return 0 if Trainer(target, **opt).run(slot) else 1
