@@ -58,7 +58,7 @@ def _server_digit() -> int:
 def _local_image(name: str):
     path = os.path.join(LOCAL_DIR, name)
     if not os.path.isfile(path):
-        say(f"缺 {os.path.relpath(path, ROOT)}，先截好这张图")
+        say(f"缺 {path}，先截好这张图")
         return None
     return load_image(path)
 
