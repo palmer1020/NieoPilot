@@ -6,7 +6,6 @@
 - 换模式用软停：等这一场打完再换。临时任务要在尼奥开始前让位。
 - 一项失败不挡后面的；做完的记在 logs/day_done，同一个整点只试一次。
 - 某个模式一小时里自己退出两次，就改守双塔，到下一个时段再试原来的。
-- 玩奖金框开着时什么都不停、不重开，一直等到本人处理完。
 - 有 STOP_SUPERVISOR、STOP_SUPERVISOR_main 或 STOP_NIEO 文件时，不开任何东西。
 """
 import datetime as dt
@@ -33,7 +32,7 @@ LOCK = os.path.join(LOGS, "day_scheduler.lock")
 STATE = os.path.join(LOGS, "day_scheduler.json")        # 正在跑的那个模式，重启排程后接着管
 MINE = "排程"                       # 写在停止文件里，只删自己建的
 WILD = "pilot.run.wild"
-HOLD, HOLD_END = "等你操作", "玩奖金框没了"      # act/bonus.py 打的两句话
+HOLD, HOLD_END = "等你操作", "玩奖金框没了"
 SILENT_S = 600                      # 模式这么久一行日志都没有，算卡死
 KILL_S = 120                        # 立刻停以后，再等这么久还不退就强制结束
 YIELD_S = 120                       # 临时任务在尼奥开始前多少秒让位
@@ -166,7 +165,6 @@ class Child:
             self.size, self.changed = size, time.time()
 
     def holding(self) -> bool:
-        """玩奖金框正开着，在等本人。"""
         self.look()
         text = self.tail.decode("utf-8", "ignore")
         return text.rfind(HOLD) > text.rfind(HOLD_END)
@@ -199,7 +197,7 @@ def adopt():
 def finish(c: Child, hard_at: float = 0.0, stop: bool = True) -> None:
     """等它退出。stop：请它停（软停，打完这一场）。hard_at：到这个时刻还没退就立刻停。
 
-    很久没有日志也算卡死，立刻停。玩奖金框开着时一直等。
+    很久没有日志也算卡死，立刻停。
     """
     soft, hard, hard_t = soft_stop_file(INST), stop_file(INST), 0.0
     try:
@@ -207,7 +205,7 @@ def finish(c: Child, hard_at: float = 0.0, stop: bool = True) -> None:
             if stop:
                 put(soft)
             if c.holding():
-                take_back(hard)         # 立刻停会让它从框里退出来，等于绕过去了
+                take_back(hard)
                 hard_t = 0.0
             elif hard_t:
                 if time.time() - hard_t > KILL_S:
