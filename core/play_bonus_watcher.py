@@ -1,4 +1,4 @@
-# core/human_verify_watcher.py
+# core/play_bonus_watcher.py
 import os, json, time, hashlib
 from typing import Optional, Tuple, List
 
@@ -40,14 +40,14 @@ def _has_kw(txt: str) -> bool:
     return ("正面" in txt) or ("侧面" in txt) or ("反面" in txt) or ("背面" in txt)
 
 
-class HumanVerifyWatcher:
-    KEY_PANEL = "人机验证.人机验证"
-    KEY_INFO  = "人机验证.人机验证信息"
+class PlayBonusWatcher:
+    KEY_PANEL = "玩奖金.玩奖金"
+    KEY_INFO  = "玩奖金.玩奖金信息"
     KEY_OPTS  = [
-        "人机验证.图像精灵一",
-        "人机验证.图像精灵二",
-        "人机验证.图像精灵三",
-        "人机验证.图像精灵四",
+        "玩奖金.图像精灵一",
+        "玩奖金.图像精灵二",
+        "玩奖金.图像精灵三",
+        "玩奖金.图像精灵四",
     ]
 
     def __init__(self, bot, regions, save_root: str):
@@ -98,7 +98,7 @@ class HumanVerifyWatcher:
 
         stamp = time.strftime("%Y%m%d_%H%M%S")
         h = hashlib.md5((ocr_text or "").encode("utf-8", errors="ignore")).hexdigest()[:8]
-        base = f"{stamp}_hv_{h}"
+        base = f"{stamp}_pb_{h}"
 
         out_panel = os.path.join(self.todo_dir, base + "_panel.png")
         out_info  = os.path.join(self.todo_dir, base + "_info.png")
