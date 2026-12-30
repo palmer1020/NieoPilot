@@ -2,7 +2,6 @@ name: pilot 测试
 
 on:
   pull_request:
-    branches: [rebuild, master]
   push:
     branches: [rebuild]
 
