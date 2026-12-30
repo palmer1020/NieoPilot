@@ -44,12 +44,35 @@ def res(tmp_path):
     return r
 
 
+def test_hide_pets(res, tmp_path, monkeypatch):
+    s, logs = P.PetSwf(res), str(tmp_path / "logs")
+    s.apply()
+    before = snapshot(res)
+
+    def hide(who, ids):
+        monkeypatch.setenv("NIEO_INSTANCE", who)
+        return P.hide_pets(ids, res, logs)
+
+    assert hide("main", {10}) and not hide("main", {10})
+    for d in ("pet/swf", "groupFightResource/pet"):
+        assert not (res / d / "10.swf").exists() and (res / d / "10.swf.hide").exists()
+    assert s.glance() == []
+    assert hide("alt", {1})
+    assert hide("main", set())                      # 小号还藏着 1，不能放回来
+    assert (res / "pet/swf/10.swf").exists() and not (res / "pet/swf/1.swf").exists()
+    assert hide("alt", set())
+    assert snapshot(res) == before
+    assert hide("main", {10})
+    s.apply()                                       # 重新换一遍也不会留下两份
+    assert hide("main", set()) and snapshot(res) == before
+
+
 def test_apply_check_restore(res):
     before = snapshot(res)
     s = P.PetSwf(res)
-    assert s.check()
+    assert s.check() and s.glance()
     s.apply()
-    assert s.check() == []
+    assert s.check() == s.glance() == []
     live = lambda p: (res / p).read_bytes()
     assert live("pet/swf/1.swf") == s.templates[s.colors["1"]]
     assert live("pet/swf/99999999.swf") == s.templates["红"]
@@ -77,7 +100,7 @@ def test_game_update_becomes_new_original(res):
     put(res / "pet/sound/a.bin", b"new sound")
     s = P.PetSwf(res)
     s.apply()
-    assert s.check() == []
+    assert s.check() == s.glance() == []
     assert (res / "pet/swf_og/1.swf").read_bytes() == b"new pet1"
     assert (s.old / "pet/swf_og/1.swf").read_bytes() == b"pet1"
     assert (res / "nono/super/nono_1.og.swf").read_bytes() == b"nono1"

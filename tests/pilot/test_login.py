@@ -128,3 +128,32 @@ def test_reconnect_order(monkeypatch):
     did.clear()
     assert not login.reconnect(check=lambda: "缺东西", tries=2)
     assert did == ["刷新", "刷新"]
+
+
+def test_password_page_goes_back(game, images, monkeypatch):
+    """停在账号密码页：点「返回」回到开始页再走，不输密码。"""
+    fake = FakeLogin(game)
+    fake.page = "密码"
+    fake.draw()
+    press = game.on_click
+
+    def click(x, y):
+        if fake.page == "密码" and (x, y) == login.LOGIN_BACK:
+            fake.page = "开始"
+        press(x, y)
+
+    game.on_click = click
+    pick = login._pick_account
+    monkeypatch.setattr(login, "_pick_account", lambda: pick(to=1.0))
+    assert login.login_only()
+    assert login.LOGIN_BACK in game.clicks
+
+
+def test_back_online_only_when_kicked(game, monkeypatch):
+    did = []
+    monkeypatch.setattr(login, "reconnect", lambda **kw: did.append(kw) or True)
+    game.enter_map(5)
+    assert login.back_online(lead=None) and did == []
+    game.log.feed("resource/login/Login.swf")
+    assert login.kicked()
+    assert login.back_online(lead=None) and did == [{"lead": None}]

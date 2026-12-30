@@ -11,16 +11,19 @@ import collections
 import importlib
 import json
 import os
+import subprocess
 import time
+import types
 
 import numpy as np
 
 from pilot.act import bag, login
 from pilot.act import screen as S
+from pilot.act.dialogs import dialog_guard, guard_paused
 from pilot.base.capture import CaptureError
 from pilot.base.stop import check_stop, instance, soft_stop_requested
 from pilot.battle import wild_fight as WF
-from pilot.modes import nieo_stats, wild_travel
+from pilot.modes import nieo_stats, qq_reader, wild_travel
 from pilot.modes import wild_maps as W
 from pilot.modes.engage import Engage, Got
 from pilot.modes.spawn_scan import panel_cover, player_pos
@@ -32,6 +35,8 @@ PANEL_COVER = 0.10
 BLOCKED_S = 120.0       # 被挡住或人点了不动，这么久就刷新。单纯没刷出怪不算
 DIALOG_STUCK_N = 15     # 同一种框 30 秒内点了这么多次还在，就是点不掉
 MAX_RESTARTS = 6
+TIMER_GAP_S = 300.0     # 元神、孵化这一次刚试过，隔这么久才再为它刷新，免得一次接一次地刷
+BOX_TEXT = (420, 285, 780, 400)
 NORMAL = {"紫", "绿", "红", "墨绿", "棕"}
 TEAM = ["斯特尔", "吉米丽娅", "该隐", "艾菲德斯"]
 LEAD, FOLLOW = "斯特尔", "鱼龙王"
@@ -47,10 +52,23 @@ def optional(name):
         return None
 
 
+def box_text(a) -> str:
+    """单按钮框里的字，读不到是空串。"""
+    from PIL import Image
+
+    x0, y0, x1, y1 = BOX_TEXT
+    try:
+        rows = qq_reader.ocr(Image.fromarray(a[y0:y1, x0:x1].astype("uint8")), "zh-Hans-CN")
+    except (OSError, RuntimeError, ValueError, subprocess.SubprocessError) as e:
+        S.say(f"框里的字没读成：{e}")
+        return ""
+    return "".join(r["text"] for r in rows).replace(" ", "")
+
+
 class NewNieoLoop:
     """box_text(画面) → 单按钮框里的字，用来认「当天已到上限」和「背包空」；不给就不认。
 
-    hide_pets(编号集合)：开跑前只把这些精灵从地图上藏起来，别的放回来；不给就不管。
+    hide_pets(编号集合)：开跑前只把这些精灵从地图上藏起来，别的放回来，返回要不要重开游戏；不给就不管。
     """
 
     def __init__(self, box_text=None, hide_pets=None, emit=None, pp_file=None):
@@ -75,6 +93,7 @@ class NewNieoLoop:
         self.daily_max = False
         self.until = 0.0                # 跑到什么时刻，0 是不限
         self._timer_tried = {}
+        self.guard = types.SimpleNamespace(stuck="")        # 开跑后换成真的弹框守护
         self.new_reader()
         self._reset_watch()
 
@@ -159,10 +178,20 @@ class NewNieoLoop:
             time.sleep(0.2)
         return False
 
+    def lost(self):
+        """要刷新重来的大问题：被踢回登录页，或守护点不掉框。没有返回 None。"""
+        kind, self.guard.stuck = self.guard.stuck, ""
+        if login.kicked():
+            return "回到了登录页"
+        return f"{kind}点不掉" if kind else None
+
     def blocked_check(self, a, mid) -> bool:
         """等刷新时每 5 秒看一次：被大面板或框挡着、人点了不动，连续满 2 分钟返回 True。"""
         if not self.every("被挡", 5):
             return False
+        self.stuck_why = self.lost()
+        if self.stuck_why:
+            return True
         why = None
         if dialogs.loading_open(a) or in_battle_panel(a):
             pass
@@ -287,7 +316,7 @@ class NewNieoLoop:
         if m == -1:             # 回到了地图，但日志没给地图号
             m = S.last_map()
         self._save_pp()
-        nieo_stats.record(self.what or ("rare" if self.rare_only else "nieo"), self.home, f)
+        self._record(f)
         self.pending_recover += [c for c in f.recover if c not in self.pending_recover]
         worn = any(self.pp[k] >= WF.PP_MAX[k] for k in (3, 4))
         if worn and WF.OURS[LEAD] not in self.pending_recover:
@@ -298,14 +327,19 @@ class NewNieoLoop:
             self.stuck_why = "战斗卡死" if f.stuck else "战斗太久没结束"
         return m, self._map_time()
 
+    def _record(self, f) -> None:
+        nieo_stats.record(self.what or ("rare" if self.rare_only else "nieo"), self.home, f)
+
     def fight_escape(self):
         t = self.now()
         while self.now() - t < 120:
             m = self.log.poll_map()
             a = self.grab()
             if m is None and in_battle_panel(a) and round_probe(a):
+                color = enemy_color(a)
                 _, m = WF.escape_flow(self.grab, WF.ui_click, lambda: S.ck("对战.逃跑.切换逃跑面板"), self.log.poll_map, self.say)
                 m = m or self.log.wait_map(timeout_s=10)
+                self._record(types.SimpleNamespace(enemy=color, plan="escape", outcome="逃了" if m else "", used={}))
             if m is not None:
                 return m, self._map_time()
             time.sleep(0.1)
@@ -335,8 +369,9 @@ class NewNieoLoop:
     def bag_recover(self, colors) -> bool:
         """开一次背包，恢复这些颜色的精灵，关背包。"""
         names = [n for n, c in WF.OURS.items() if c in colors]
-        if not bag.prep_pets(heal=names):
-            return False
+        with guard_paused():        # 恢复要自己看提示框
+            if not bag.prep_pets(heal=names):
+                return False
         self._recovered(colors)
         return True
 
@@ -354,11 +389,13 @@ class NewNieoLoop:
             pass                # 游戏窗口没了，只能重开
         main = instance() == "main"
         timers = optional("timers") if main else None
-        if not login.reconnect(lead=LEAD, follow=FOLLOW, heal=TEAM, tries=3, after_follow=timers and timers.run_if_due):
-            return False
+        with guard_paused():        # 登录、背包、回基地都自己处理框
+            if not login.reconnect(lead=LEAD, follow=FOLLOW, heal=TEAM, tries=3, after_follow=timers and timers.run_if_due):
+                return False
         if main:
             self._recovered(list(WF.OURS.values()))
         self._reset_watch()
+        self.guard.stuck = ""
         self.stuck_why, self.frozen_walk = None, False
         ok = wild_travel.goto_home(home)
         self.new_reader()
@@ -366,9 +403,9 @@ class NewNieoLoop:
 
     # --- 到点要去做的别的事
     def timers_due(self) -> list:
-        """到点的元神、孵化。刷新重来时顺带做；刚试过没做成的，1 小时内不再为它刷新。"""
+        """到点的元神、孵化。刷新重来时顺带做。没做成就接着再试，连着失败几次由 timers 自己停。"""
         timers = optional("timers")
-        return [] if timers is None else [k for k in timers.trigger_now() if time.time() - self._timer_tried.get(k, 0) > 3600]
+        return [] if timers is None else [k for k in timers.trigger_now() if time.time() - self._timer_tried.get(k, 0) > TIMER_GAP_S]
 
     def mark_timers(self) -> None:
         self._timer_tried.update({k: time.time() for k in self.timers_due()})
@@ -420,10 +457,12 @@ class _HomeRun:
             return False
         hide = W.hide_ids(self.home) if lp.rare_only else set()
         if lp.hide_pets:
-            lp.hide_pets(hide)      # 空的也要调：把上个模式藏起来的放回去
-        if hide and lp.hide_pets:
-            self.trouble = "藏起普通精灵后要重开游戏"
-            return True
+            try:                    # 空的也要调：把上个模式藏起来的放回去
+                if lp.hide_pets(hide) and not self.prepare:
+                    self.trouble = "藏起或放回普通精灵后要重开游戏"
+                    return True
+            except OSError as e:
+                lp.say(f"藏普通精灵没成，照样跑：{e}")
         if self.prepare:
             lp.mark_timers()
             if lp.full_restart(self.home):
@@ -477,6 +516,9 @@ class _HomeRun:
     def between(self):
         """两场之间要做的别的事。返回要刷新重来的原因，没有返回 None。"""
         lp = self.lp
+        lost = lp.lost()
+        if lost:
+            return lost
         if self.mid not in (None, self.home):
             self.go(self.home)
         if self.mid != self.home:
@@ -485,7 +527,8 @@ class _HomeRun:
             return "孵化/元神到点"
         if lp.gacha_due():
             lp.say("胶囊用完的标记在 → 放生、买牌、扭蛋")
-            optional("gacha").release_buy_gacha()
+            with guard_paused():
+                optional("gacha").release_buy_gacha()
             return "扭蛋做完，回主图"
         if lp.rare_only and W.rare_window(self.home):
             return self.wait_window()
@@ -504,8 +547,9 @@ class _HomeRun:
         while closed():
             if lp.soft_stopped():
                 return None
-            if lp.timers_due():
-                return "孵化/元神到点"
+            lost = "孵化/元神到点" if lp.timers_due() else lp.lost()
+            if lost:
+                return lost
             lp.grab()
             time.sleep(5)
         self.hop_side_and_back()
@@ -549,7 +593,7 @@ class _HomeRun:
         elif got is Got.NO_TARGET:
             self.hop_side_and_back() if W.rare_visit(self.home) else self.stay()
         elif got in (Got.LATE, Got.EDGE_ONLY):
-            self.hop_side_and_back()
+            self.stay() if lp.rare_only else self.hop_side_and_back()
         elif got is Got.MISS:
             self.missed()
         return True
@@ -629,7 +673,8 @@ def run_home(lp: NewNieoLoop, n_battles=9999, home=10, rare=False, prepare=True,
     """
     lp.rare_only, lp.daily_max, lp.home = rare, False, home
     lp.until = time.time() + max_s if max_s else 0.0
-    got = _HomeRun(lp, n_battles, home, prepare, final_recover, catch_n).run()
+    with dialog_guard() as lp.guard:
+        got = _HomeRun(lp, n_battles, home, prepare, final_recover, catch_n).run()
     text = "" if rare else nieo_stats.report()
     if text:
         lp.say("今晚尼奥统计\n" + text)
