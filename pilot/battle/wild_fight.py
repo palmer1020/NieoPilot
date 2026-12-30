@@ -4,6 +4,7 @@
 - 每回合 15 秒，不出手游戏会替你出技能一。所以每一步都看画面确认，没点上就在同一回合重做。
 - 打完 = 日志出现地图号；结果按最后一个动作判：胶囊 = 抓到，逃跑 = 逃了，技能 = 击败或被击败。
 """
+import collections
 import os
 import shutil
 import time
@@ -79,7 +80,7 @@ def escape_flow(grab, click, press_escape, poll_map=None, emit=screen.say, tries
 class WildFight:
     """f = WildFight(poll_map=reader().poll_map); m = f.run()
 
-    打完后看：caught 抓到没有，outcome 结果，recover 要恢复的精灵颜色，stuck 卡死，out_of_capsules 胶囊扔不出去。
+    打完后看：caught 抓到没有，outcome 结果，recover 要恢复的精灵颜色，enemy、plan、used 敌方颜色、打法、各色胶囊扔了几个，stuck 卡死，out_of_capsules 胶囊扔不出去。
     mode="rare" 是稀有模式；pp={3: 次数, 4: 次数} 是斯特尔恢复以来用了几次；home 是主图号；dry=True 时不扔胶囊，改逃跑。
     """
 
@@ -97,6 +98,8 @@ class WildFight:
         self.outcome, self.last_action = "", None
         self.recover: List[str] = []
         self.enemy: Optional[str] = None
+        self.plan = ""
+        self.used: collections.Counter = collections.Counter()      # 各色胶囊扔了几个
         self._pending_map = None
         self._capsules: Optional[List[str]] = None
         self._film, self._film_t = None, 0.0
@@ -292,6 +295,7 @@ class WildFight:
                 self.last_action = "capsule"
                 if self._acted():
                     WildFight.fail_streak = 0
+                    self.used[name] += 1
                     self.emit(f"扔{name}胶囊")
                     return True
                 self.emit(f"点了{name}胶囊没反应")
@@ -317,7 +321,7 @@ class WildFight:
             self.emit("认不出敌方颜色")
             self._dbg("enemy_unread")
         self.enemy = ec
-        plan = plan_for(ec, under_12h(), self.mode)
+        self.plan = plan = plan_for(ec, under_12h(), self.mode)
         self.emit(f"敌方{ec}，打法 {plan}")
         if recover_after(plan) or plan == "dar":
             self._start_film(f"{plan}_{ec}")
@@ -341,7 +345,7 @@ class WildFight:
         def on_enemy(old, new):
             """尼尔家族会在战斗里变身，换成新颜色的打法。"""
             self.enemy, self._capsules = new, None
-            st["plan"] = plan_for(new, under_12h(), self.mode)
+            self.plan = st["plan"] = plan_for(new, under_12h(), self.mode)
             self.emit(f"敌方从{old}变成{new}，打法 {st['plan']}")
             self._dbg(f"enemy_change_{new}")
             if recover_after(st["plan"]):

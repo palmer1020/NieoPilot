@@ -39,6 +39,10 @@
 | `battle/wild_fight.py` | `WildFight`（`run` `battle_loop` `skill` `capsule` `switch_to` `pp_potion` `big_potion` `escape`）`escape_flow` |
 | `battle/rules.py` | `plan_for` `capsule_order_for` `rare_species_now` `check_gacha_trigger` 和名单 |
 | `modes/new_nieo_loop.py` | `NewNieoLoop` `run_home` |
+| `modes/ite.py` | `run_ite` |
+| `modes/resource.py` | `run_resource` |
+| `modes/nieo_stats.py` | `record` `report`（`python -m pilot.modes.nieo_stats 1230 main` 看某一晚） |
+| `modes/find_spots.py` | `find_spots`：给没有数据的图找刷新点 |
 | `base/stop.py` | `check_stop` `Stopped` `stop_file` |
 
 - `ck("新系统.地图")` 点具名点位，位置在 `data/points/新系统.json`。

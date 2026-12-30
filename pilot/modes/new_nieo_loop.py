@@ -20,8 +20,8 @@ from pilot.act import screen as S
 from pilot.base.capture import CaptureError
 from pilot.base.stop import check_stop, instance, soft_stop_requested
 from pilot.battle import wild_fight as WF
+from pilot.modes import nieo_stats, wild_travel
 from pilot.modes import wild_maps as W
-from pilot.modes import wild_travel
 from pilot.modes.engage import Engage, Got
 from pilot.modes.spawn_scan import panel_cover, player_pos
 from pilot.see import dialogs, maps
@@ -62,6 +62,8 @@ class NewNieoLoop:
         self.escape_only = False        # 探索：进战斗一律逃跑
         self.dry = False                # 该扔胶囊时改逃跑
         self.home = None
+        self.fighter = None             # 换一种对战类，不写就是 WildFight
+        self.what = None                # 记进对战记录的模式名
         self.boxes = collections.Counter()
         self.stats = collections.Counter(battles=0, caught=0, miss=0, switch=0, recover=0, restart=0)
         self.pp = self._load_pp()
@@ -278,12 +280,14 @@ class NewNieoLoop:
         self.log.time = 0.0
         if self.escape_only:
             return self.fight_escape()
-        f = WF.WildFight(self.grab, poll_map=self.log.poll_map, emit=self.say, pp=self.pp, home=self.home,
-                         mode="rare" if self.rare_only else None, dry=self.dry)
+        fighter = self.fighter or WF.WildFight
+        f = fighter(self.grab, poll_map=self.log.poll_map, emit=self.say, pp=self.pp, home=self.home,
+                    mode="rare" if self.rare_only else None, dry=self.dry)
         m = f.run()
         if m == -1:             # 回到了地图，但日志没给地图号
             m = S.last_map()
         self._save_pp()
+        nieo_stats.record(self.what or ("rare" if self.rare_only else "nieo"), self.home, f)
         self.pending_recover += [c for c in f.recover if c not in self.pending_recover]
         worn = any(self.pp[k] >= WF.PP_MAX[k] for k in (3, 4))
         if worn and WF.OURS[LEAD] not in self.pending_recover:
@@ -612,4 +616,8 @@ def run_home(lp: NewNieoLoop, n_battles=9999, home=10, rare=False, prepare=True,
     """
     lp.rare_only, lp.daily_max, lp.home = rare, False, home
     lp.until = time.time() + max_s if max_s else 0.0
-    return _HomeRun(lp, n_battles, home, prepare, final_recover, catch_n).run()
+    got = _HomeRun(lp, n_battles, home, prepare, final_recover, catch_n).run()
+    text = "" if rare else nieo_stats.report()
+    if text:
+        lp.say("今晚尼奥统计\n" + text)
+    return got
