@@ -179,8 +179,8 @@ class PetQuizSolver:
 # ==========================================
 if __name__ == "__main__":
     # 输入图片路径（你提供的包含整个桌面的截图）
-    from config import HV_SAMPLES_PATH
-    image_path = os.path.join(HV_SAMPLES_PATH, "未处理", "20251217_155947_hv_78a28517_panel.png") 
+    from config import PB_SAMPLES_PATH
+    image_path = os.path.join(PB_SAMPLES_PATH, "未处理", "20251217_155947_pb_78a28517_panel.png") 
 
     # 1. 实例化模拟的 CNN 模型
     cnn_model = SimplePetOrientationCNN()

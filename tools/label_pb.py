@@ -1,4 +1,4 @@
-# tools/label_human_verify.py
+# tools/label_pb.py
 import os
 import sys
 import json
@@ -8,7 +8,7 @@ from glob import glob
 CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(CURRENT_DIR)
 
-DATA_ROOT = os.path.join(PROJECT_ROOT, "human_verify")
+DATA_ROOT = os.path.join(PROJECT_ROOT, "pb")
 TODO_DIR = os.path.join(DATA_ROOT, "未处理")
 DONE_DIR = os.path.join(DATA_ROOT, "已处理")
 os.makedirs(DONE_DIR, exist_ok=True)
