@@ -1,7 +1,11 @@
 """一轮找怪：拍基线 → 回中立点 → 扫刷新点 → 点目标 → 等进战斗。"""
 import enum
+import json
+import os
 import time
 
+from pilot.act.dialogs import guard_paused
+from pilot.base import accounts, clock
 from pilot.modes import wild_maps as W
 from pilot.modes.spawn_scan import battle_flash, color_center, scan_points, scene_changed
 from pilot.see.battle_view import in_battle_panel, round_probe
@@ -32,7 +36,7 @@ class Engage:
 
     def __init__(self, lp, t0: float, kind: str, mid: int):
         self.lp, self.t0, self.mid = lp, t0, mid
-        self.spawn_after = W.timing()[kind]
+        self.kind, self.spawn_after = kind, W.timing()[kind]
         self.points = W.spawn_points(mid)
         self.colors = lp.priority(mid)
         self.edge = W.rare_only_points(mid)
@@ -47,6 +51,10 @@ class Engage:
         self.max_hits = 0
 
     def run(self) -> Got:
+        with guard_paused():        # 这里每一帧都自己看框，还要读框里的字
+            return self._run()
+
+    def _run(self) -> Got:
         got = self._take_base()
         if got:
             return got
@@ -137,7 +145,9 @@ class Engage:
 
             me = lp.player(a, self.mid)
             for n, c in self._scan(a, me).items():
-                self.seen.setdefault(n, c)
+                if n not in self.seen:
+                    self.seen[n] = c
+                    self._note_spawn(n, c)
                 self.t_batch = self.t_batch or lp.now()
             if self.t_batch is None or (self.target is None and lp.now() - self.t_batch < BATCH_S and len(self.seen) < 3):
                 continue
@@ -156,6 +166,14 @@ class Engage:
             return Got.NO_TARGET
         lp.say(f"map{self.mid} 没刷出可点的毛球")
         return Got.MISS
+
+    def _note_spawn(self, n, color) -> None:
+        """每个刷出来的点记一行，以后校准刷新点和刷新时间用。"""
+        os.makedirs(accounts.LOGS_DIR, exist_ok=True)
+        row = {"t": f"{clock.beijing_now():%m-%d %H:%M:%S}", "图": self.mid, "点": n, "颜色": color,
+               "几秒后": round(self.lp.now() - self.t0, 2), "从": self.kind}
+        with open(os.path.join(accounts.LOGS_DIR, "spawn_events.jsonl"), "a", encoding="utf-8") as f:
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
     def _pick(self, me) -> bool:
         """选目标：先比优先级，同级挑近的。已有目标时，只为更高优先级或近 100 以上才换。返回换没换。"""

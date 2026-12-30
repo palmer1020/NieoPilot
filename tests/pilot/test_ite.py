@@ -1,6 +1,8 @@
 """伊特：假的觅食林，点对了才醒、才下树、才进战斗。"""
+import contextlib
 import datetime as dt
 import json
+import types
 
 import numpy as np
 import pytest
@@ -92,7 +94,10 @@ def wood(monkeypatch, tmp_path):
         game=lambda: type("G", (), {"mouse": type("M", (), {"hover_background": lambda *a: None})})())
     for m in (I, N):
         put(m, in_battle_panel=lambda a: a[0, 0, 0] == 1)
-    put(I, go_414=go)
+    w.guard, w.kicked, w.films = types.SimpleNamespace(stuck=""), False, []
+    put(I, go_414=go, dialog_guard=lambda: contextlib.nullcontext(w.guard),
+        ScreenRecorder=lambda name, folder: w.films.append(name) or contextlib.nullcontext())
+    put(N.login, kicked=lambda: w.kicked)
     put(I.interact, _idle_s=lambda: 0)
     put(bag, prep_pets=lambda heal=(), lead=None: w.did.append("恢复") or True,
         heal_page1=lambda check_page=True: w.did.append("全恢复") or True)
@@ -109,7 +114,7 @@ def wood(monkeypatch, tmp_path):
 
     w.capsules = 2
     put(N.NewNieoLoop, fight=fight, wait_back_on_map=lambda self, timeout=15: True,
-        full_restart=lambda self, home: w.did.append(("刷新", home)) or True)
+        full_restart=lambda self, home: w.did.append(("刷新", home)) or setattr(w, "kicked", False) or True)
     put(I.walk, map_ready=lambda: True)
     w.tmp = tmp_path
     return w
@@ -215,3 +220,19 @@ def test_teleported_to_419_counts_as_failure(monkeypatch):
         monkeypatch.setattr(screen, k, v)
     assert not I.go_414()
     assert clicks == [(600, 300), (650, 480)]
+
+
+def test_kicked_in_the_middle_logs_in_again(wood):
+    real = N.NewNieoLoop.fight
+
+    def fight(lp):
+        wood.kicked = wood.did.count("战斗") == 0
+        return real(lp)
+
+    N.NewNieoLoop.fight = fight
+    try:
+        run(wood)
+    finally:
+        N.NewNieoLoop.fight = real
+    assert [d for d in wood.did if d != "恢复"] == [("刷新", 404), "进图", "战斗", ("刷新", 404), "进图", "战斗"]
+    assert wood.films == ["ite"]                    # 全程只录一段

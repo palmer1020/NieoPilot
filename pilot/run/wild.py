@@ -10,6 +10,7 @@
     python -m pilot.run.wild spots 43 -n 20      找 43 图的刷新点：进出 20 次，记下毛球出现在哪，不打
 
 rare、nieo、ite、resource 开局都会刷新登录、核对背包、跟随；rare、nieo 加 --no-prepare 就跳过。
+稀有模式会先把这张图的普通精灵藏起来。大号以外的号守稀有一律逃跑，要抓就加 --catch。
 加 --any-hour：不在 20 点也试伊特。加 --dry：该扔胶囊时改成逃跑。加 --escape：进战斗一律逃跑。加 --minutes 30：最多跑 30 分钟。
 """
 import argparse
@@ -19,10 +20,12 @@ import time
 
 from pilot.act import screen
 from pilot.base.capture import CaptureError
+from pilot.base.pet_swf import hide_pets
+from pilot.base.stop import instance
 from pilot.battle import wild_fight as WF
 from pilot.modes.find_spots import find_spots
 from pilot.modes.ite import run_ite
-from pilot.modes.new_nieo_loop import NewNieoLoop, run_home
+from pilot.modes.new_nieo_loop import NewNieoLoop, box_text, run_home
 from pilot.modes.resource import run_resource
 from pilot.see import battle_view as V
 from pilot.see.colors import enemy_color, own_color
@@ -46,6 +49,7 @@ def main(argv=None) -> None:
     p.add_argument("--minutes", type=float, default=0)
     p.add_argument("--dry", action="store_true")
     p.add_argument("--escape", action="store_true")
+    p.add_argument("--catch", action="store_true", help="小号守稀有时也打也抓")
     p.add_argument("--any-hour", action="store_true", help="伊特不看钟点")
     p.add_argument("--no-prepare", action="store_true", help="开局不刷新登录、不开背包，直接去主图")
     o = p.parse_args(argv)
@@ -68,7 +72,7 @@ def run(o) -> None:
         ok = WF.WildFight().escape()
         screen.say("逃了" if ok else "没逃成")
     elif o.what in ("ite", "resource"):
-        lp = NewNieoLoop()
+        lp = NewNieoLoop(box_text, hide_pets)
         lp.dry, lp.escape_only = o.dry, o.escape
         if o.what == "ite":
             lp.until = time.time() + o.minutes * 60 if o.minutes else 0.0
@@ -76,8 +80,9 @@ def run(o) -> None:
         else:
             run_resource(lp, o.minutes * 60)
     else:
-        lp = NewNieoLoop()
-        lp.dry, lp.escape_only = o.dry, o.escape
+        lp = NewNieoLoop(box_text, hide_pets)
+        lp.dry = o.dry
+        lp.escape_only = o.escape or (o.what == "rare" and instance() != "main" and not o.catch)
         if o.what == "spots":
             find_spots(lp, o.home, min(o.n, 100))
             return

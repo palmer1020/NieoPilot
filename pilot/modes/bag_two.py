@@ -7,7 +7,7 @@ from pilot.modes import release
 from pilot.modes import shared as D
 from pilot.see.colors import PET_COLORS
 
-TEAM = tuple(release.DATA["背包二"])
+TEAM1, TEAM = tuple(release.DATA["背包一"]), tuple(release.DATA["背包二"])
 ELITE_TAB, ALL = (690, 120), (388, 535)
 PUT_IN_BAG = (590, 580)
 
@@ -38,7 +38,7 @@ def _take(pid: int, k) -> bool:
 
 
 def take_team(team) -> bool:
-    """按 team 的顺序从精英仓库取进背包，先取的在前格。要在背包二开着、6 格都空时调用。取完关仓库，背包留着开。"""
+    """按 team 的顺序从精英仓库取进背包，先取的在前格。背包开着、空格够用时调用。取完关仓库，背包留着开。"""
     if not release.open_storage():
         return False
     D.click(*ELITE_TAB)
@@ -103,6 +103,25 @@ def restore_bag2() -> bool:
 def reset_bag2() -> bool:
     """清空背包二，再把原来的 6 只取回来。先确认开着的是背包二，免得清了背包一。取完背包留着开。"""
     return D.bag2_open() and D.bag2_empty_all() and D.restore_bag2()
+
+
+def refill_bag1() -> bool:
+    """背包一开着，把缺的那只从精英仓库补回来，不清空。没有空格时，先把不属于背包一的放回仓库。"""
+    colors = D.slot_colors()
+    ours = [PET_COLORS[p] for p in TEAM1]
+    missing = [p for p, c in zip(TEAM1, ours) if c not in colors]
+    if not missing:
+        return False
+    extra = [k for k, c in enumerate(colors, 1) if c and (c not in ours or c in colors[:k - 1])]
+    room = colors.count(None)
+    for slot in reversed(extra):
+        if room >= len(missing):
+            break
+        if not put_back(slot):
+            return False
+        room += 1
+    D.say(f"背包一缺 {missing}，从精英仓库补")
+    return take_team(missing)
 
 
 def own_team_start() -> bool:

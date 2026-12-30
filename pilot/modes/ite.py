@@ -2,7 +2,7 @@
 
 每一轮：点它叫醒 → 它下树 → 开射击菜单、选准星、射它，做 5 遍 → 点它两下进战斗。
 对战用 NewNieoLoop.fight。没弄成就出图再进图，换一种做法；叫得醒的做法接着用，叫不醒的先不用。
-每一步的结果写进 logs/ite_<号>_<月日>.jsonl。
+每一步的结果写进 logs/ite_<号>_<月日>.jsonl，全程录像在 logs/ite_video/。
 """
 import json
 import os
@@ -12,6 +12,8 @@ import numpy as np
 
 from pilot.act import bag, interact, walk
 from pilot.act import screen as S
+from pilot.act.dialogs import dialog_guard
+from pilot.act.recorder import ScreenRecorder
 from pilot.base import accounts, clock
 from pilot.base.stop import instance
 from pilot.battle import wild_fight as WF
@@ -274,6 +276,11 @@ class Ite:
             return dict(lp.stats)
         if time.localtime().tm_gmtoff != 8 * 3600:
             lp.say("注意：这台电脑不是北京时间，伊特可能进不了战斗")
+        with dialog_guard() as lp.guard, ScreenRecorder("ite", os.path.join(accounts.LOGS_DIR, "ite_video")):
+            return self.catch()
+
+    def catch(self) -> dict:
+        lp = self.lp
         ok = lp.full_restart(STAR) and (self.main or self.heal()) and (go_414() or go_414())
         t0 = lp.now()
         while self.in_hour() and not lp.soft_stopped():
@@ -283,7 +290,11 @@ class Ite:
                     lp.say(f"伊特刷新了 {MAX_RESTARTS} 次还在出问题，结束")
                     break
                 continue
-            if S.last_map() != WOOD:
+            why = lp.lost()
+            if why:
+                lp.say(f"{why} → 刷新重来")
+                ok = False
+            elif S.last_map() != WOOD:
                 ok = go_414()
             elif self.one_round():
                 ok = self.battle()

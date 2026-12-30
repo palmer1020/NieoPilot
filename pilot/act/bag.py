@@ -318,15 +318,18 @@ def _bag_right(n: int) -> bool:
     return False
 
 
+refill_bag1 = None      # 背包一开着时把缺的那只从精英仓库补回来。要用到仓库，由 modes 那层装上
+
+
 def check_bags(heal=(), lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙王", bag2: bool = False, repair=None) -> bool:
     """登录后的背包流程，只开一次背包：核对背包二（bag2=True 才看）→ 核对背包一 6 只 → 恢复 heal → 首发 → 跟随。
 
-    repair() 把背包二换回原来的 6 只，在背包开着时调用；不给就不修。背包一不对只报告，不清空。
-    别的号阵容不同，不核对：小号让亨姆跟随，找不到也接着跑；小小号不开背包。
+    repair() 把背包二换回原来的 6 只，在背包开着时调用；不给就不修。背包一缺了用 refill_bag1 补，不清空。
+    别的号阵容不同，不核对：小号恢复首发、让亨姆跟随，没弄成也接着跑；小小号不开背包。
     """
     if instance() != "main":
-        if instance() == "alt" and not follow_fish("亨姆", None):
-            say("小号没设好亨姆跟随，接着跑")
+        if instance() == "alt" and not (open_bag() and (not heal or recover_slot(1)) and follow_fish("亨姆", None)):
+            say("小号没恢复好首发，或没设好亨姆跟随，接着跑")
             close_bag()
         return True
     if not open_bag():
@@ -334,7 +337,7 @@ def check_bags(heal=(), lead: Optional[str] = "斯特尔", follow: Optional[str]
     if bag2 and not _bag_right(2) and not (repair and repair() and open_bag() and _bag_right(2)):
         close_bag()
         return False
-    if not _bag_right(1):
+    if not _bag_right(1) and not (refill_bag1 and refill_bag1() and open_bag() and _bag_right(1)):
         close_bag()
         return False
     return prep_pets(bag=1, heal=heal, lead=lead, follow=follow)

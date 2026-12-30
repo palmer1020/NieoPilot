@@ -61,3 +61,16 @@ def test_exp_run_checks_hours_before_logging_in(monkeypatch):
     monkeypatch.setitem(vars(shared), "own_team_start", lambda: pytest.fail("不该登录"))
     monkeypatch.setattr(exp_level, "in_hours", lambda spare=0: False)
     assert exp_level.main(["run"]) == 1
+
+
+@pytest.mark.parametrize("colors, back, took", [
+    (["橄榄", "红", "黄", "粉", "绿", "亮蓝"], [5], [475]), (["橄榄", "红", "黄", "粉", "亮蓝", None], [], [475]),
+    (["橄榄", "红", "黄", "粉", "亮紫", "亮蓝"], [], None)])
+def test_refill_bag1_only_swaps_what_is_wrong(log, monkeypatch, colors, back, took):
+    did, taken = [], []
+    monkeypatch.setitem(vars(shared), "slot_colors", lambda: colors)
+    monkeypatch.setattr(bag_two, "put_back", lambda slot: did.append(slot) or True)
+    monkeypatch.setattr(bag_two, "take_team", lambda team: taken.append(list(team)) or True)
+    assert bag_two.refill_bag1() is (took is not None)
+    assert did == back and taken == ([took] if took else [])
+    assert "bag2_empty_all" not in log

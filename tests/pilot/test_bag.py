@@ -151,11 +151,26 @@ def test_check_bags_in_one_opening(game):
     assert game.clicks.count(point("精灵背包.身边跟随")) == 1
 
 
-def test_wrong_bag_one_is_reported_not_emptied(game):
+def test_wrong_bag_one_is_reported_not_emptied(game, monkeypatch):
+    monkeypatch.setattr(bag, "refill_bag1", None)
     fake = FakeBag(game)
     fake.pets[1][4] = "绿"               # 六种颜色都不同，但该隐不在
     assert not bag.check_bags(heal=["斯特尔"], repair=lambda: pytest.fail("背包一不许自动换"))
     assert not fake.recovered and not fake.following and not fake.open
+
+
+def test_missing_pet_is_taken_from_storage(game, monkeypatch):
+    fake = FakeBag(game)
+    right, fake.pets[1] = fake.pets[1], ["橄榄", "红", "黄", "粉", "绿", "亮蓝"]
+
+    def refill():
+        assert fake.open and fake.n == 1
+        fake.pets[1] = right
+        fake.draw()
+        return True
+
+    monkeypatch.setattr(bag, "refill_bag1", refill)
+    assert bag.check_bags() and fake.following
 
 
 def test_wrong_bag_two_is_repaired_when_needed(game):
@@ -184,7 +199,7 @@ def test_other_accounts_are_not_checked(game, monkeypatch):
     bag.BAG_PROBES["绿"] = bag.BAG_PROBES["红"]
     try:
         monkeypatch.setenv("NIEO_INSTANCE", "alt")
-        assert bag.check_bags(heal=["斯特尔"]) and fake.following and fake.selected == 2
+        assert bag.check_bags(heal=["斯特尔"]) and fake.following and fake.selected == 2 and fake.recovered == [1]
         game.clicks.clear()
         monkeypatch.setenv("NIEO_INSTANCE", "alt3")
         assert bag.check_bags() and not game.clicks

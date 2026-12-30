@@ -14,7 +14,8 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from pilot.base import config
+from pilot.base import accounts, config
+from pilot.base.stop import instance
 
 COLOR_DIR = Path(config.DATA_DIR) / "colorcode"
 COLOR_FILE = Path(config.DATA_DIR) / "furball_colors.json"
@@ -45,6 +46,8 @@ HIDE = {
     "newNpc/multi/4.swf": "NPC 4",
 }
 
+HIDDEN_MARK = ".hide"     # 临时藏起来的精灵：12.swf → 12.swf.hide
+
 Content = Callable[[str], bytes]
 Ours = Callable[[str, bytes], bool]
 
@@ -63,6 +66,33 @@ def hidden_name(p: Path) -> Path:
     if p.parent.name == "skill":
         return p.parent.with_name("skill_og") / p.name
     return p.with_name(f"{p.stem}_og{p.suffix}")
+
+
+def hide_pets(ids, res: Optional[Path] = None, logs: Optional[str] = None) -> bool:
+    """只把这些编号的精灵从地图上藏起来，这个号上次藏的放回来。返回文件动没动过，动了要重开游戏才生效。
+
+    几个号共用游戏目录，所以各记各的，别的号正藏着的不放回来。没有原版备份的不藏。
+    """
+    res = Path(res) if res else resource_dir()
+    logs = logs or accounts.LOGS_DIR
+    os.makedirs(logs, exist_ok=True)
+    (Path(logs) / f"swf_hide_{instance()}.json").write_text(json.dumps(sorted(ids)), encoding="utf-8")
+    want = set()
+    for f in Path(logs).glob("swf_hide_*.json"):
+        want |= {f"{i}.swf" for i in json.loads(f.read_text(encoding="utf-8"))}
+    changed = False
+    for live, og in DYED.items():
+        for h in (res / live).glob("*.swf" + HIDDEN_MARK):
+            back = h.with_name(h.name[:-len(HIDDEN_MARK)])
+            if back.name not in want:
+                h.unlink() if back.exists() else h.rename(back)
+                changed = True
+        for name in want:
+            f = res / live / name
+            if f.is_file() and (res / og / name).is_file():
+                os.replace(f, f.with_name(name + HIDDEN_MARK))
+                changed = True
+    return changed
 
 
 # ---- 空白对战模型 ----

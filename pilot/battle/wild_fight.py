@@ -22,15 +22,15 @@ from pilot.see.battle_view import (CAPSULE_ROW1, battle_frame, capsule_panel_ope
                                    scan_capsule_slots, skill_panel_open, skill_states, skills_all_grey, switch_icons,
                                    switch_panel_open)
 from pilot.see.colors import enemy_color, enemy_color_stable, own_color
-from pilot.see.dialogs import (DIALOG_1AND1_CONFIRM, INVITE_CANCEL, TWO2_OK, TWO_OK, dialog_1and1_open, dialog_kind,
-                               invite_open, victory_open)
+from pilot.see.dialogs import (DIALOG_1AND1_CONFIRM, INVITE_CANCEL, TWO_KINDS, dialog_1and1_open, dialog_kind,
+                               invite_open, two_xy, victory_open)
 
 __all__ = ["WildFight", "escape_flow", "GACHA_FLAG", "OURS", "PP_MAX", "plan_for"]
 
 STUCK_S = 30.0          # 倒计时一直在或一直不在，超过这么久就是卡死
 OFF_MAP_S = 5.0         # 战斗画面没了这么久还没有地图号，按打完处理
 KEEP_FILMS = 40
-ESCAPE_CLICK = {"one": DIALOG_1AND1_CONFIRM, "two": TWO_OK, "two2": TWO2_OK, "invite": INVITE_CANCEL}
+ESCAPE_CLICK = {"one": DIALOG_1AND1_CONFIRM, "invite": INVITE_CANCEL, **{k: two_xy(k) for k in TWO_KINDS}}
 NUMBER = {1: "一", 2: "二", 3: "三", 4: "四"}
 
 
@@ -85,6 +85,7 @@ class WildFight:
     """
 
     fail_streak = 0         # 连续几场胶囊扔不出去，各场共用
+    looked = False          # 这次开跑以后看过还有哪几种胶囊没有
 
     def __init__(self, grab: Callable = None, click: Callable = None, ck: Callable = None, poll_map: Callable = None,
                  emit: Callable = None, mode: Optional[str] = None, pp: Optional[dict] = None,
@@ -286,6 +287,9 @@ class WildFight:
                         return False
                     if any(n in CAPSULE_ROW1 for n in order):
                         check_gacha_trigger(slots)
+                    if order == DAR_CAPSULE_ORDER and not set(order) & set(slots):
+                        self.emit("达尔用的超能、无敌胶囊都没有了，要补买")
+                        self._dbg("dar_capsules_empty")
                 if name not in slots:
                     self.emit(f"没有{name}胶囊")
                     break
@@ -305,6 +309,18 @@ class WildFight:
         self.emit(f"胶囊扔不出去，连续第 {WildFight.fail_streak} 场，逃跑")
         self.escape()
         return False
+
+    def look_capsules(self) -> None:
+        """开跑后第一场的第一回合看一眼还有哪几种胶囊。只有战斗里才有这个面板。"""
+        if not self._open_panel("对战.捕捉.切换捕捉面板", capsule_panel_open):
+            return
+        self._mouse_away()
+        slots = self._stable_capsule_scan(3.0)
+        if slots is None:
+            return
+        WildFight.looked = True
+        self.emit(f"胶囊还有：{'、'.join(slots) or '都没有了'}")
+        check_gacha_trigger(slots)
 
     def capsule_order(self, plan: str) -> List[str]:
         """每场只定一次。"""
@@ -361,6 +377,8 @@ class WildFight:
         """第 rnd 回合做什么。返回有没有生效。"""
         if plan == "escape":
             return self.escape()
+        if rnd == 1 and not WildFight.looked:
+            self.look_capsules()
         if plan in ("skill3", "skill4"):
             n = int(plan[-1])
             if self.pp is not None and self.pp.get(n, 0) >= PP_MAX[n]:

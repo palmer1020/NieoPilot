@@ -33,6 +33,7 @@
 | `act/walk.py` | `xxabb` `crazy_click` `goto_click` `walk` `map_ready` `goto_planet` `goto_other_galaxy` |
 | `act/bag.py` | `open_bag` `bag_to` `bag_ok` `slot_colors` `recover_colors` `set_first` `follow` `prep_pets` `check_bags`（登录后的背包流程）`heal_page1` |
 | `act/login.py` | `refresh_to_shield` `login_only` `reconnect` `mode_start` `kicked` `back_online` `nier_restart_due` |
+| `act/recorder.py` | `ScreenRecorder` |
 | `act/bonus.py` | `bonus_open` `bonus_hold` |
 | `see/pet_panel.py` | `read_panel` `read_ev` `read_number`：背包信息栏上的序号、能力值、学习力 |
 | `see/natures.py` | 性格加减哪一项；从六项能力值算出性格，不认字 |

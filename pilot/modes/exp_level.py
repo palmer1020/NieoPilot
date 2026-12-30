@@ -284,7 +284,7 @@ def restore() -> bool:
     """要练的放回仓库；大号把背包一恢复成平常那 6 只，斯特尔首发，鱼龙王跟随。"""
     if instance() != "main":
         return _swap(TEAM_IDS) and D.close_bag()
-    six = DATA["大号背包一"]
+    six = bag_two.TEAM1
     return _swap(six) and D.open_bag() and D.set_first(PET_COLORS[six[0]]) and D.follow_fish()
 
 

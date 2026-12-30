@@ -16,6 +16,7 @@ def start(game, monkeypatch, tmp_path):
     monkeypatch.setattr(WF, "under_12h", lambda: True)
     monkeypatch.setattr(WF, "rare_species_now", lambda: None)
     monkeypatch.setattr(WF.WildFight, "fail_streak", 0)
+    monkeypatch.setattr(WF.WildFight, "looked", True)
     for name in ("GACHA_FLAG", "GACHA_RECORD", "CAP_SEEN"):
         monkeypatch.setattr(rules, name, str(tmp_path / name))
     monkeypatch.setattr(rules.accounts, "LOGS_DIR", str(tmp_path))
@@ -260,3 +261,26 @@ def test_invite_is_declined(start, enemy, did):
     else:
         assert f.escape()
     assert b.did == did
+
+
+def test_capsules_are_looked_at_once_after_start(start):
+    said = []
+    for _ in range(2):
+        b, f = start("紫")
+        WF.WildFight.looked = bool(said)
+        f.emit = said.append
+        f.run()
+        assert b.did == [("橄榄", 4)]           # 看完这回合照样出手，没有超时
+    assert [s for s in said if s.startswith("胶囊还有")] == ["胶囊还有：蓝、紫、绿、橙、黄"]
+
+
+def test_dar_capsules_empty(start):
+    b, f = start("亮紫")
+    said = []
+    f.emit = said.append
+    f.run()
+    assert any("要补买" in s for s in said) and "逃跑" in b.did
+
+
+def test_low_two_button_box_is_confirmed():
+    assert WF.ESCAPE_CLICK["two_low"] == (498, 476) and WF.ESCAPE_CLICK["two"] == (517, 437)
