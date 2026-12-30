@@ -12,7 +12,7 @@
     "埃尔特": ["pilot.run.wild", "rare", "404"],
     "尼奥": ["pilot.run.wild", "nieo", "10"],
     "伊特": null,
-    "学习力": null,
+    "学习力": ["pilot.modes.ev_train", "all"],
     "病态": null
   },
   "main": {

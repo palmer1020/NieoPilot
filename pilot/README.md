@@ -34,6 +34,7 @@
 | `act/bag.py` | `open_bag` `bag_to` `bag_ok` `slot_colors` `recover_colors` `set_first` `follow` `prep_pets` `heal_page1` |
 | `act/login.py` | `refresh_to_shield` `login_only` `reconnect` `mode_start` `nier_restart_due` |
 | `act/bonus.py` | `bonus_open` `bonus_hold` |
+| `see/pet_panel.py` | `read_panel` `read_ev` `read_number`：背包信息栏上的序号、能力值、学习力 |
 | `see/maps.py` | `load_map_attr` `load_stand_ok` `map_pt` `map_probe` |
 | `see/battle_view.py` | `battle_frame` `in_battle_panel` `dead_panel` `countdown` `round_probe` `own_dead` `own_hp` `enemy_hp` `skill_states` `scan_capsule_slots` `find_item` 和各面板的 `..._panel_open` |
 | `battle/wild_fight.py` | `WildFight`（`run` `battle_loop` `skill` `capsule` `switch_to` `pp_potion` `big_potion` `escape`）`escape_flow` |
