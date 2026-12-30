@@ -36,7 +36,7 @@ def cup(tmp_path, monkeypatch):
         return True
     for name, f in {"say": lambda *a: None, "save": lambda *a: None, "grab": lambda: None, "click": lambda *a: None,
                     "map_ready": lambda: True, "prep_pets": lambda **k: True, "clear_dialogs": lambda **k: 0,
-                    "nier_restart_due": lambda: bool(g.due and g.due.pop()), "reconnect": reconnect,
+                    "nier_restart_due": lambda: bool(g.due and g.due.pop()), "kicked": lambda: False, "reconnect": reconnect,
                     "mode_start": lambda **k: g.starts.append(k) or True}.items():
         monkeypatch.setitem(vars(shared), name, f)
     monkeypatch.delenv("NIEO_INSTANCE", raising=False)

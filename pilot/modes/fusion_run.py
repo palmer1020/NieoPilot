@@ -24,8 +24,8 @@ from pilot.modes import fusion_level as F
 from pilot.modes import shared as D
 from pilot.modes import timers as T
 from pilot.modes.bag_two import take_pets
-from pilot.modes.release import CONFIRM, TWO_KINDS
 from pilot.see.colors import PET_COLORS, avatar_counts
+from pilot.see.dialogs import TWO_KINDS, two_xy
 
 RECIPES, GROUPS, POD = F.FUSION["配方"], F.FUSION["特性组"], F.FUSION["转生仓"]
 TRAITS = F.FUSION["特性清单"]
@@ -227,7 +227,7 @@ def fuse_once(recipe: str, trait: str):
         D.click(*POD["结果确认"])
         D.say(f"「{trait}」的材料不够")
         return "缺材料"
-    D.click(*CONFIRM[kind])
+    D.click(*two_xy(kind))
     if D.wait(lambda q: D.dialog_kind(q) not in TWO_KINDS, 4) is None:
         D.save("fuse_cost_stuck")
         return None
@@ -349,9 +349,12 @@ def run(recipe: str, pairs: int = MAX_PAIRS, go: bool = False) -> bool:
 
 def _cleanup() -> None:
     """不管停在哪都收拾好：费用框点取消，结果框点确认，关转生仓，还原背包。"""
+    if not D.back_online(lead=None, follow=None):
+        D.say("回到了登录页，又登不上，背包没还原")
+        return
     kind = D.dialog_kind(D.grab())
     if kind in TWO_KINDS:
-        D.click(*release.CANCEL[kind])
+        D.click(*two_xy(kind, confirm=False))
         time.sleep(1)
     D.clear_dialogs(quiet=0.8)
     close_pod()

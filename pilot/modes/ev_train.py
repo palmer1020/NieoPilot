@@ -13,6 +13,7 @@
 不用任何道具：学习力多了要清、双倍没开，都只报出来。计算在 ev_plan.py，位置在 data/ev_train.json。
 学习力给最后留在场上的那只，所以要刷的这只倒下就逃跑，不让别的精灵赢。
 """
+import datetime as dt
 import json
 import os
 import sys
@@ -20,6 +21,7 @@ import time
 
 import numpy as np
 
+from pilot.base.clock import beijing_now
 from pilot.base.config import DATA_DIR
 from pilot.base.stop import Stopped, check_stop, soft_stop_requested
 from pilot.modes import ev_plan as P
@@ -37,11 +39,29 @@ MAP, ROOMS, PANEL = DATA["地图"], DATA["训练室"], DATA["面板"]
 INFO_BOX = (620, 140, 980, 520)         # 背包右边的信息栏
 MISS_MAX = 2            # 一格技能连着打这么多次对方都没掉血，就当打不动
 ROUND_MAX = 40
+DOUBLED = (18, 2)       # 有双倍时每场加的点数，高级班、初级班
+POWER_BACK = (6, 5)     # 北京几点几分精灵包有电
 RETRY = 2               # 一场没赢最多再试几次
 
 
 class Halt(Exception):
     """说清原因就停。"""
+
+
+def wait_power() -> bool:
+    """精灵包没电，等到北京 06:05 重置。等的时候软停返回 False。"""
+    now = beijing_now()
+    end = now.replace(hour=POWER_BACK[0], minute=POWER_BACK[1], second=0, microsecond=0)
+    if end <= now:
+        end += dt.timedelta(days=1)
+    D.save("ev_no_power")
+    D.say(f"打赢了学习力没涨，精灵包没电，等到北京 {end:%m-%d %H:%M} 接着刷")
+    while beijing_now() < end:
+        check_stop("等精灵包有电")
+        if soft_stop_requested():
+            return False
+        time.sleep(5)
+    return True
 
 
 # ---------- 看 ----------
@@ -80,10 +100,14 @@ def prep(slot: int = 1, heal: bool = True) -> dict:
     """开一次背包：这一格设首发、恢复、读学习力。训练室里的背包没有「设为首发」，那个位置是「放回仓库」。"""
     if slot != 1 and in_room():
         raise Halt("训练室里不能换首发")
-    if not D.open_bag() or not D.set_first(slot):
-        raise Halt("背包打不开，或者设不了首发")
-    if heal and not D.recover_slot(1):
-        raise Halt("恢复没成功")
+    for n in range(3):
+        if D.open_bag() and D.set_first(slot) and (not heal or D.recover_slot(1)):
+            break
+        if n == 2 or not in_room():
+            raise Halt("背包打不开、设不了首发，或者恢复没成功")
+        D.say("训练室里背包没弄好，走开一步再试")
+        D.close_bag()
+        step_aside()
     pet = read_first()
     D.close_bag()
     return pet
@@ -100,6 +124,13 @@ def bag_ids() -> list:
 
 
 # ---------- 走路 ----------
+
+def step_aside() -> None:
+    """清掉残留的框，走开一步。"""
+    D.handle_dialogs(two="cancel", quiet=0.3)
+    D.click(*DATA["走开"])
+    time.sleep(1.5)
+
 
 def leave_room() -> None:
     if not in_room():
@@ -145,8 +176,10 @@ def enter(kind: str, stat: str) -> None:
 
 def start_battle(kind: str, stat: str) -> None:
     """点对手，直到进战斗。刚进训练室时第一下可能没反应。"""
-    for _ in range(4):
+    for n in range(6):
         enter(kind, stat)
+        if n:
+            step_aside()                    # 人走到对手身上了，再点只会点到自己
         D.handle_dialogs(quiet=0.3)
         D.click(*DATA["对手"])
         if D.wait(D.in_battle_panel, 5) is not None:
@@ -280,12 +313,24 @@ class Trainer:
         D.save("ev_fight_fail")
         raise Halt(f"{CN[stat]}训练室打不赢")
 
+    def back(self) -> dict:
+        """重新登录，找回要刷的这只。"""
+        self.used = 0
+        if not D.own_team_start():
+            raise Halt("重新登录没成功")
+        ids = bag_ids()
+        if ids.count(self.pid) != 1:
+            raise Halt(f"登录后背包 {ids}，找不到 {self.pid}")
+        return prep(ids.index(self.pid) + 1)
+
     def run(self, slot: int) -> bool:
         """刷到位返回 True；软停返回 False。"""
         leave_room()
-        pet, sure = prep(slot), False
+        pet, sure, waited = prep(slot), False, False
         while True:
             check_stop("刷学习力")
+            if D.nier_restart_due() or D.kicked():
+                pet, sure = self.back(), False
             what = self.step(pet)
             if what[0] == "done":
                 D.say(f"{self.pid} 刷完了：{pet['ev']}")
@@ -298,20 +343,32 @@ class Trainer:
             n = n if sure else 1            # 先打一场，看加的点数对不对
             D.say(f"{CN[stat]}：{'高级' if kind == '9' else '初级'}班 {n} 场，每场 {per} 点")
             won = 0
-            while won < n and not soft_stop_requested():
-                self.one(kind, stat, pet["spares"])
-                won += 1
-                self.left = max(0, self.left - 1)
-            new = prep()
+            try:
+                while won < n and not soft_stop_requested():
+                    self.one(kind, stat, pet["spares"])
+                    won += 1
+                    self.left = max(0, self.left - 1)
+                new = prep()
+            except Halt:
+                if not D.kicked():
+                    raise
+                continue                    # 断线了，上面会重登，按重新读到的数接着算
             self.used = 0
             want = min(per * won, P.CAP - pet["ev"][stat], P.TOTAL - sum(pet["ev"].values()))
             got = new["ev"][stat] - pet["ev"][stat]
+            if won and got < want and got % per == 0 and not waited:
+                # 精灵包没电了，打赢也不加。没加的那几场不扣双倍
+                self.left += won - got // per if per in DOUBLED else 0
+                if not wait_power():
+                    return False
+                pet, sure, waited = self.back(), False, True
+                continue
             if got != want:
                 raise Halt(f"赢了 {won} 场，{CN[stat]}应该加 {want}，实际加 {got}。"
                            + ("精灵包没电时打赢也不加" if got == 0 else "看看双倍还剩几场，用 --double 写上"))
             if soft_stop_requested():
                 return False
-            pet, sure = new, True
+            pet, sure, waited = new, True, False
 
 
 def run_all(left: int, skills) -> bool:

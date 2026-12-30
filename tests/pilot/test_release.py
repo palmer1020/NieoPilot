@@ -62,7 +62,7 @@ class Storage:
     def click(self, x, y):
         self.clicks.append((x, y))
         if self.box:
-            confirm = [x, y] == release.CONFIRM.get(self.box)
+            confirm = (x, y) == (release.ONE_OK if self.box == "one" else self.box in release.TWO_KINDS and release.two_xy(self.box))
             if self.box != "one" and confirm:
                 self.released.append(self.pets.pop(self.page * 28 + self.sel))
                 if self.after_release:
@@ -187,7 +187,7 @@ def test_dialog_already_open_refused(monkeypatch):
 def test_unexpected_first_dialog_is_not_confirmed(monkeypatch):
     st = Storage(monkeypatch, [NIAO, NIAO], dialogs=("one",))
     assert release.run_cat("超能系", dry=False) == 0
-    assert st.released == [] and release.CONFIRM["one"] not in [list(c) for c in st.clicks if c != "新精灵仓库.放生"]
+    assert st.released == [] and release.ONE_OK not in st.clicks
 
 
 def test_second_two_button_dialog_is_cancelled(monkeypatch):
@@ -196,7 +196,7 @@ def test_second_two_button_dialog_is_cancelled(monkeypatch):
     monkeypatch.setitem(vars(shared), "wait", lambda f, to=0: BLANK)
     assert release.run_cat("超能系", dry=False) == 0
     assert len(st.released) == 1
-    assert st.clicks[-1] == tuple(release.CANCEL["two"])
+    assert st.clicks[-1] == release.two_xy("two", confirm=False)
 
 
 def test_grid_mismatch_stops(monkeypatch):

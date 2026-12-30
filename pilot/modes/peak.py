@@ -335,12 +335,12 @@ class Moves:
 
 
 def restore_team() -> bool:
-    """大号背包二换回原来的 6 只，切回背包一。"""
+    """大号背包二换回原来的 6 只，切回背包一就关，不设首发、不跟随。"""
     ok = D.reset_bag2()
     if not ok:
         D.save("peak_restore")
         D.say("背包二没还原好，请看截图")
-    return D.prep_pets(bag=1, lead="斯特尔") and ok
+    return D.prep_pets(bag=1) and ok
 
 
 # ---------- 命令行 ----------

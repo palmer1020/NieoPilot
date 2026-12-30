@@ -18,6 +18,7 @@ from pilot.base.config import DATA_DIR
 from pilot.base.stop import check_stop, instance
 from pilot.modes import shared as D
 from pilot.see.colors import PAL
+from pilot.see.dialogs import ONE_OK, TWO_KINDS, two_xy
 
 with open(os.path.join(DATA_DIR, "release.json"), encoding="utf-8") as _f:
     DATA = json.load(_f)
@@ -25,8 +26,6 @@ with open(os.path.join(DATA_DIR, "release.json"), encoding="utf-8") as _f:
 PLAN = DATA["放生计划"]
 KEEP = frozenset(DATA["绝不放生"])
 XY = DATA["坐标"]
-CONFIRM, CANCEL = DATA["放生确认框"], DATA["放生取消框"]
-TWO_KINDS = ("two", "two2", "two_low")
 MAX_PAGES = 60
 
 # 最近一次跑批中途停下的原因；None = 正常走完
@@ -211,7 +210,7 @@ def cancel_dialog() -> None:
     """放生没按预期走：左右框还在就点取消，别让后面的清框顺手点了确认。"""
     kind = D.dialog_kind(D.grab())
     if kind in TWO_KINDS:
-        D.click(*CANCEL[kind])
+        D.click(*two_xy(kind, confirm=False))
         D.wait(lambda q: D.dialog_kind(q) not in TWO_KINDS, 2.0)
 
 
@@ -228,7 +227,7 @@ def confirm_release(grid_ok) -> bool:
     if kind not in TWO_KINDS:
         D.save("rel_unexpected_first_dialog", a)
         return False
-    D.click(*CONFIRM[kind])
+    D.click(*two_xy(kind))
     if D.wait(lambda q: D.dialog_kind(q) not in TWO_KINDS, 2.0) is None:
         D.save("rel_confirm_not_closed")
         return False
@@ -238,7 +237,7 @@ def confirm_release(grid_ok) -> bool:
         a = D.grab()
         kind = D.dialog_kind(a)
         if kind == "one":
-            D.click(*CONFIRM["one"])
+            D.click(*ONE_OK)
             got_ok = True
             D.wait(lambda q: D.dialog_kind(q) != "one", 1.5)
         elif kind is not None:

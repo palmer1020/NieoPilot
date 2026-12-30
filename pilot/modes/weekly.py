@@ -20,13 +20,13 @@ from pilot.base.clock import beijing_now
 from pilot.base.config import DATA_DIR, ROOT
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import shared as D
-from pilot.modes.box_items import FUDAI_STATE, TWO_KINDS, fudai_ready, read_digits, shifted_template, use_fudai
+from pilot.modes.box_items import FUDAI_STATE, fudai_ready, read_digits, shifted_template, use_fudai
+from pilot.see.dialogs import TWO_KINDS, two_xy
 
 with open(os.path.join(DATA_DIR, "weekly.json"), encoding="utf-8") as _f:
     DATA = json.load(_f)
 QTY, LAB, SUKE, GOLD, JIASI = DATA["数量框"], DATA["实验室"], DATA["苏克"], DATA["瞭望露台金豆"], DATA["贾斯汀"]
 TPL, ONE_OK = DATA["模板位置"], DATA["单键确认"]
-OK_XY, CANCEL_XY = DATA["储存箱"]["使用确认"], DATA["储存箱"]["使用取消"]
 CARD_PRICE, CARD_CAP = LAB["牌单价"], LAB["一次最多买"]
 
 WEEK_DIR = os.path.join(ROOT, "logs", "week_done")
@@ -411,7 +411,7 @@ def gold_buy(times: int = GOLD["每周"], start: bool = True, on_try=None, on_ok
             break
         if on_try:
             on_try()
-        D.click(*OK_XY[D.dialog_kind(a)])
+        D.click(*two_xy(D.dialog_kind(a)))
         a = D.wait(gold_reward_30, 8)
         if a is None:
             D.save("gold_no_reward")
@@ -536,7 +536,7 @@ def open_jiasi(to: float = 15) -> bool:
 
 
 def accept_dialog(a) -> bool:
-    return seen(a, "jiasi_accept") or D.dialog_kind(a) in ("two", "two2")
+    return seen(a, "jiasi_accept") or D.dialog_kind(a) in TWO_KINDS
 
 
 def answer_and_accept() -> bool:
@@ -633,12 +633,19 @@ def weekly_all(release=None, only=None, potion: bool = True) -> dict:
             if not D.mode_start():
                 D.say("周本：进不了游戏")
                 break
+        if started and not D.back_online():
+            D.say("周本：断线后登不上")
+            break
         started = True
-        try:
-            r = f()
-        except Exception as e:
-            D.save(f"weekly_err_{name}")
-            r = f"出错 {type(e).__name__} {e}"
+        for _ in range(2):
+            try:
+                r = f()
+            except Exception as e:
+                D.save(f"weekly_err_{name}")
+                r = f"出错 {type(e).__name__} {e}"
+            if r in good or not D.kicked() or not D.back_online():
+                break
+            D.say(f"周本 {name}：做到一半断线，这步重做")
         D.say(f"周本 {name}：{r} → {'完成' if r in good else '没成'}")
         if r in good:
             _week_mark(name, r, key)          # 记下结果本身，买到和早就买过要分开

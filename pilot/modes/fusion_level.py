@@ -15,8 +15,8 @@ from pilot.base.config import DATA_DIR
 from pilot.base.stop import Stopped, check_stop
 from pilot.modes import base_home
 from pilot.modes import shared as D
-from pilot.modes.release import CONFIRM, TWO_KINDS
 from pilot.see.colors import avatar_counts
+from pilot.see.dialogs import ONE_OK, TWO_KINDS, two_xy
 
 with open(os.path.join(DATA_DIR, "fusion.json"), encoding="utf-8") as _f:
     FUSION = json.load(_f)
@@ -165,9 +165,9 @@ def exp_dialogs(replace=None, to: float = 20.0):
                 return seen
             continue
         elif sure_up(a):
-            name, xy = "确定分配", CONFIRM[D.dialog_kind(a)]
+            name, xy = "确定分配", two_xy(D.dialog_kind(a))
         elif D.dialog_kind(a) == "one":
-            name, xy = "确认", CONFIRM["one"]
+            name, xy = "确认", ONE_OK
         elif _button(a, AL["学会新技能确认"]):
             name, xy = "学会新技能", AL["学会新技能确认"]
         elif _button(a, AL["升级确认"]):

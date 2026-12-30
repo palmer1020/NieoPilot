@@ -20,8 +20,8 @@ from pilot.base.config import DATA_DIR
 from pilot.base.stop import Stopped, check_stop
 from pilot.modes import shared as D
 from pilot.modes.bag_two import take_pets
-from pilot.modes.release import CONFIRM, TWO_KINDS
 from pilot.see.colors import PET_COLORS, avatar_counts
+from pilot.see.dialogs import TWO_KINDS, two_xy
 from pilot.see.natures import NATURES, nature_of, raw_stats
 from pilot.see.pet_panel import STATS, read_panel
 
@@ -125,7 +125,7 @@ def recombine(pet: dict, bag: list) -> int:
     if a is None:
         D.save("gene_no_cost")
         raise Halt("没弹出花 5000 赛尔豆的确认框")
-    D.click(*CONFIRM[D.dialog_kind(a)])
+    D.click(*two_xy(D.dialog_kind(a)))
     if D.wait(lambda b: D.dialog_kind(b) not in (None, *TWO_KINDS), 30) is None:
         D.save("gene_no_placed")
         raise Halt("30 秒没等到「已经放入了你的精灵背包」")

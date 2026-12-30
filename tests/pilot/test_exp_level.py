@@ -2,6 +2,7 @@
 import datetime as dt
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from pilot.act import screen
@@ -52,7 +53,9 @@ def test_lineup():
 def fight(monkeypatch):
     monkeypatch.setattr(screen, "reader", lambda: SimpleNamespace(poll_map=lambda: None))
     f = X.fighter_class()()
-    st = {"own": "粉", "did": [], "alive": True}
+    st = {"own": "粉", "did": [], "alive": True, "foes": 1}
+    monkeypatch.setattr(X, "foes_left", lambda a: st["foes"])
+    monkeypatch.setattr(X.time, "sleep", lambda s: None)
     monkeypatch.setattr(f, "grab", lambda: None)
     monkeypatch.setattr(f, "emit", lambda *a: None)
     monkeypatch.setattr(f, "skill", lambda n: st["did"].append((st["own"], n)) or True)
@@ -92,6 +95,24 @@ def test_boss_order(fight):
     assert st["did"] == ["棕", ("棕", 1), ("棕", 1), "红", ("红", 1)] and f.boke_down
 
 
+def test_flees_when_two_foes_left(fight):
+    """该隐打完对方还剩两只：不换波克尔，直接逃。"""
+    f, st = fight
+    for r in range(1, 12):
+        st["turn"](r)
+    st["did"].clear()
+    st["foes"] = 2
+    st["turn"](12)
+    assert st["did"] == ["逃"] and not f.boke_down and f.destiny == 0
+
+
+def test_foes_left():
+    a = np.full((700, 1200, 3), 120, np.uint8)
+    for x in X.DATA["对方六球"]["x"][:2]:
+        a[478:493, x - 6:x + 7] = (240, 150, 40)
+    assert X.foes_left(a) == 2
+
+
 def test_boke_down_too_early(fight):
     """波克尔没出招就倒下：换一只上来就逃跑。"""
     f, st = fight
@@ -106,6 +127,7 @@ def test_boke_down_too_early(fight):
 @pytest.fixture
 def sim(monkeypatch, tmp_path):
     """假的一周：每打一场，要练的涨 13129。"""
+    monkeypatch.setitem(vars(shared), "kicked", lambda: False)
     s = {"rows": lineup(), "gain": 13129, "results": [], "onehp": 0, "boke_dies": True}
     for name in ("say", "save", "map_ready", "close_bag"):
         monkeypatch.setitem(vars(shared), name, lambda *a, **k: True)
@@ -132,7 +154,7 @@ def sim(monkeypatch, tmp_path):
                 r["lv"] += 1
             r["need"] = max(0, X.total_exp(r["lv"] + 1) - exp) if r["lv"] < 100 else 0
         return res
-    monkeypatch.setattr(X, "fighter_class", lambda: type("F", (), {"boke_down": False, "boss": boss}))
+    monkeypatch.setattr(X, "fighter_class", lambda: type("F", (), {"boke_down": False, "destiny": 1, "boss": boss}))
     return s
 
 
@@ -165,6 +187,12 @@ def test_boke_keeps_one_hp(sim):
     """波克尔没倒下就不用重打皮皮。"""
     sim["boke_dies"] = False
     assert X.run(3) == 0 and sim["onehp"] == 1
+
+
+def test_destiny_runs_out(sim):
+    """同生共死用满 5 次，波克尔要重新恢复、重新打到 1 滴血。"""
+    sim["boke_dies"], sim["gain"] = False, 10
+    assert X.run(11) == 0 and sim["onehp"] == 3
 
 
 def test_bad_command():

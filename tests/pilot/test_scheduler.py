@@ -287,3 +287,61 @@ def test_guard_waits_longer_when_it_keeps_dying(monkeypatch):
         t[0] += 1
     assert [round(b[0] - a[0]) for a, b in zip(starts, starts[1:])][:3] == [11, 21, 41]
     assert guard.accounts_to_run() == ["main"]
+
+
+def write(world, s, text):
+    with open(s.child.log, "a", encoding="utf-8") as f:
+        f.write(text)
+    s.tick()
+
+
+def test_nieo_restarts_after_two_minutes_without_battle(world):
+    """从上一场打完起算；正在打、刚刷新都不算。"""
+    world.now = at(5, 21)
+    s = S.Scheduler()
+    s.tick()
+    first = s.child
+    world.t += 200
+    write(world, s, "map10 入战成功\n")
+    world.t += 400                          # 一场打了很久
+    write(world, s, "扔黄胶囊\n")
+    assert s.child is first
+    write(world, s, "打完，30 回合\n")
+    world.t += 100
+    write(world, s, "map10 没刷出可点的毛球\n")       # 日志有动静也不算入战
+    assert s.child is first
+    first.proc.lives = 2
+    world.t += 30
+    s.tick()
+    assert s.child is None and s.fails == []
+    s.tick()
+    assert s.child.name == "尼奥" and s.child is not first
+
+
+def test_relogin_gets_more_time(world):
+    world.now = at(5, 21)
+    s = S.Scheduler()
+    s.tick()
+    first = s.child
+    write(world, s, "连续 3 次进不了战斗 → 刷新重来\n")
+    world.t += 250
+    s.tick()
+    assert s.child is first
+    write(world, s, "孵化/元神到点 → 刷新重来\n")
+    world.t += 500
+    s.tick()
+    assert s.child is first
+
+
+def test_rare_is_not_watched(world):
+    s = S.Scheduler()
+    s.tick()
+    world.t += 5000
+    s.tick()
+    assert len(world.runs) == 1
+
+
+def test_cup_before_six_stops_at_ten_to(world):
+    assert S.cup_seconds(at(2, 5, 0)) == 3000
+    assert S.cup_seconds(at(2, 5, 45)) == 300
+    assert S.cup_seconds(at(2, 6)) == S.PLAN["大师杯最长秒"]

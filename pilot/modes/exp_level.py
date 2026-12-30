@@ -290,18 +290,39 @@ def restore() -> bool:
 
 # ---------- 打 ----------
 
+def foes_left(a) -> int:
+    """右下角六个小球，对方还剩几只：橙是活着，灰是打倒了。"""
+    x0s, y0, y1 = DATA["对方六球"]["x"], *DATA["对方六球"]["y"]
+    c = [a[y0:y1, x - 4:x + 5].reshape(-1, 3).astype(int).mean(0) for x in x0s]
+    return sum(int(v[0] - v[2] > 60) for v in c)
+
+
 def fighter_class():
     """打法。对战循环是唯一那套，这里只写出什么。"""
     WF = D.WF
 
     class ExpFight(lanlan.fighter_class()):
         boke_down = False
+        destiny = 0                                 # 这场用了几次同生共死
 
-        def _my_turn(self, color) -> bool:
-            """主动换上来以后，对方要是动不了，新回合会直接开始，循环看不出来；这里等它能出手。"""
+        def _hopeless(self) -> bool:
+            """该隐打完，对方还剩 2 只以上：同生共死只能带走 1 只，打不赢了。连看三次一样才信。"""
+            n = [foes_left(self.grab())]
+            for _ in range(2):
+                time.sleep(0.2)
+                n.append(foes_left(self.grab()))
+            return n[0] >= 2 and len(set(n)) == 1
+
+        def _my_turn(self, color):
+            """主动换上来以后，对方要是动不了，新回合会直接开始，循环看不出来；这里等它能出手。
+
+            刚上来就被打倒，返回那一帧画面，要马上换下一只。
+            """
             end, seen = time.time() + 6, 0
             while time.time() < end:
                 a = self.grab()
+                if WF.own_color(a) == color != BOKE and own_dead(a) and dead_panel(a):
+                    return a
                 seen = seen + 1 if WF.own_color(a) == color and in_battle_panel(a) and countdown(a) else 0
                 if seen >= 3:
                     return True
@@ -315,13 +336,16 @@ def fighter_class():
 
             def next_of(c):
                 i = order.index(c) + 1 if c in order else len(order)
-                return order[i] if i < len(order) else None
+                return next((x for x in order[i:] if x not in down), None)
 
             def on_dead(a):
                 c = WF.own_color(a)
                 if c == BOKE and in_battle_panel(a) and not dead_panel(a):
                     return False                    # 只剩 1 滴血时血条也是空的
                 down.add(c)
+                if c == CAIN and self._hopeless():
+                    st["flee"] = True                # 波克尔不上场，1 滴血留着下场用
+                    return self.dead_flee(c, [x for x in finishers if x not in down])
                 self.boke_down = self.boke_down or c == BOKE
                 if c == BOKE and not used[BOKE]:
                     self.emit("波克尔没用出同生共死就倒下了，这场打不赢")
@@ -334,6 +358,7 @@ def fighter_class():
                 seq = TEAM.get(c, [1])
                 acted, counted = self.cast(seq[min(used[c], len(seq) - 1)])
                 used[c] += counted
+                self.destiny = used[BOKE]
                 return acted
 
             def on_round(rnd):
@@ -345,10 +370,17 @@ def fighter_class():
                     return on_dead(a) if a is not None else False
                 if c in TEAM and used[c] >= len(TEAM[c]):
                     n = next_of(c)
+                    if n is None:
+                        return self.flee("没有能换的了")
+                    if c == CAIN and self._hopeless():
+                        return self.flee("对方还剩 2 只以上，打不赢了")
                     if not self.switch_to(n, dead=False):
                         return False
-                    if self._my_turn(n):
+                    turn = self._my_turn(n)
+                    if turn is True:
                         act(n)
+                    elif turn is not False:
+                        on_dead(turn)
                     return True
                 return act(c)
 
@@ -473,24 +505,34 @@ def run(limit: int = 0) -> int:
     if any(r["lv"] == 100 for r in trainees(rows)):
         D.say("要练的里面有满级的，先换掉")
         return 1
-    fail = n = 0
+    fail = n = destiny = 0                  # destiny：恢复以来用了几次同生共死
     ready = False                           # 波克尔现在是不是 1 滴血
     while st["wins"] < DATA["每周几场"] and (not limit or n < limit):
         check_stop("病态")
         if soft_stop_requested() or not in_hours(FIGHT_MIN):
             D.say(f"到点了，这周 {st['wins']} 场")
             return 1
+        if D.kicked():
+            if not D.own_team_start():
+                return 1
+            rows, ready = read_bag(), False
         if not heal(rows) or not (ready or make_one_hp()):
+            if D.kicked():
+                continue
             D.say("波克尔没打到 1 滴血，或者恢复没成功")
             return 1
         rows = read_bag()                   # 换过首发，格子变了
         D.close_bag()
         if wrong(rows) or not enter_boss():
+            if D.kicked():
+                continue
             D.say(wrong(rows) or "没进战斗")
             return 1
         f = fighter_class()()
         res = f.boss([r["color"] for r in trainees(rows)])
-        n, ready = n + 1, not f.boke_down
+        n, destiny = n + 1, destiny + f.destiny
+        ready = not f.boke_down and destiny < DATA["同生共死PP"]      # 1 滴血时不能恢复，PP 用完只好重新来
+        destiny = destiny if ready else 0
         close_boxes()
         D.map_ready()
         now = read_bag()

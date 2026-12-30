@@ -208,9 +208,9 @@ def run(test_escape: bool = False, max_battles=None, max_recover: int = 5, max_s
         if soft_stop_requested() or time.time() > end:
             D.say("大师杯：到时间或要求停，不再开下一场")
             break
-        if D.nier_restart_due():
+        if D.nier_restart_due() or D.kicked():
             restarts += 1
-            if restarts > 3 or not recover("过了6点"):
+            if restarts > 3 or not recover("过了6点或断线"):
                 return False
             continue                    # 跨周一时要重新看还差哪些
         t, ws = next(iter(remaining())), week_start()

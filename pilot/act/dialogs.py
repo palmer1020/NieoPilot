@@ -80,6 +80,10 @@ class GlobalDialogGuard:
         if self._thread:
             self._thread.join(2)
 
+    @property
+    def paused(self) -> bool:
+        return self._paused.is_set()
+
     def pause(self) -> None:
         self._paused.set()
 
@@ -149,7 +153,7 @@ def dialog_guard(interval: float = 0.25):
 @contextlib.contextmanager
 def guard_paused():
     """这一段自己处理弹框，守护先别点。没有守护时什么也不做。"""
-    held = list(_guards)
+    held = [g for g in _guards if not g.paused]     # 外层已经停住的由外层放开
     for g in held:
         g.pause()
     try:

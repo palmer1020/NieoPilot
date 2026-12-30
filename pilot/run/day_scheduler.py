@@ -35,6 +35,11 @@ STATE = os.path.join(LOGS, f"day_scheduler_{INST}.json")    # 正在跑的那个
 MINE = "排程"                       # 写在停止文件里，只删自己建的
 HOLD, HOLD_END = "等你操作", "玩奖金框没了"
 SILENT_S = 600                      # 模式这么久一行日志都没有，算卡死
+WATCHED = ("尼奥", "资源图")        # 这么久没入战就重开的。稀有要等刷新，不看
+NO_BATTLE_S, LOGIN_S = 120, 300     # 上一场打完起算；刚开或刚刷新要先登录、走路，多给一些
+BUSY = ("入战成功", "放生、买牌、扭蛋", "孵化/元神到点 → 刷新重来", HOLD)      # 日志里最后是这些，就是正在打或在做别的，不算
+BATTLE_OVER, RELOGIN = ("打完，",), ("刷新重来", "放生→买牌→扭蛋：", HOLD_END)
+CUP_STOP = (5, 50)                  # 06:00 要换天重登，之前开打的大师杯到这时停在两场之间
 KILL_S = 120                        # 立刻停以后，再等这么久还不退就强制结束
 YIELD_S = 120                       # 临时任务在让位点前多少秒停下
 log = logging.getLogger("pilot")
@@ -83,13 +88,22 @@ def jobs(now=None) -> list:
         ("daily", hour and not d.get("daily")),
         ("lanlan", deferred_lanlan_due(now, d)),
         ("weekly", week_window(now) and not weekly.weekly_steps_done()),
-        ("peak", hour and PLAN["跑巅峰"] and not d.get("peak")),
-        ("cup", cup_due(now, d)),
+        *sorted((("peak", hour and PLAN["跑巅峰"] and not d.get("peak")), ("cup", cup_due(now, d))),
+                key=lambda x: x[0] == ("cup" if now.hour >= 6 else "peak")),       # 06 点前大师杯先，之后巅峰先
     ) if due]
 
 
 def cup_due(now, d) -> bool:
     return week_window(now) and not d.get("cup_giveup") and bool(master_cup.remaining())
+
+
+def cup_seconds(now=None) -> int:
+    """大师杯这次最多打几秒。"""
+    now = now or beijing_now()
+    s = min(PLAN["大师杯最长秒"], seconds_left(now) - YIELD_S - 600)
+    if now.hour < 6:
+        s = min(s, (now.replace(hour=CUP_STOP[0], minute=CUP_STOP[1], second=0) - now).total_seconds())
+    return int(s)
 
 
 def seconds_left(now=None) -> float:
@@ -139,6 +153,7 @@ class Child:
         self.name, self.proc, self.log = name, proc, log_path
         self.t0 = self.changed = time.time()
         self.size, self.tail = -1, b""
+        self.mark, self.idle_from, self.fought = 0, self.t0 + LOGIN_S - NO_BATTLE_S, False
 
     def look(self) -> None:
         """看日志有没有变长。直接打开看长度，Windows 上没关的文件查大小不准。"""
@@ -156,6 +171,20 @@ class Child:
         self.look()
         text = self.tail.decode("utf-8", "ignore")
         return text.rfind(HOLD) > text.rfind(HOLD_END)
+
+    def no_battle_s(self) -> float:
+        """多久没入战了。正在打、在做别的正事时是 0。"""
+        self.look()
+        base = self.size - len(self.tail)
+        seen = [(base + self.tail.rfind(w.encode()) + len(w.encode()), kind)
+                for kind, words in enumerate((RELOGIN, BATTLE_OVER, BUSY)) for w in words if w.encode() in self.tail]
+        at, kind = max(seen, default=(0, 0))
+        if at > self.mark:
+            self.mark = at
+            self.fought = self.fought or BUSY[0].encode() in self.tail
+            now = time.time()
+            self.idle_from = (now + LOGIN_S - NO_BATTLE_S, now, None)[kind]
+        return 0.0 if self.idle_from is None else time.time() - self.idle_from
 
     def silent_s(self) -> float:
         self.look()
@@ -245,7 +274,7 @@ def attempt(todo) -> None:
             if code in (0, 3):              # 3 = 进不去，今天不再试
                 mark_day(day, peak="打满" if code == 0 else "进不去")
         elif name == "cup":
-            s = int(min(PLAN["大师杯最长秒"], seconds_left() - YIELD_S - 600))
+            s = cup_seconds()
             if s > 600 and run_job(name, ["pilot.modes.master_cup", "week", s]) == 2:
                 mark_day(day, cup_giveup=True)      # 一场没赢，今天不再试
 
@@ -312,9 +341,14 @@ class Scheduler:
             self.child = None
             self.not_before = 0.0
             want = self.want()              # 等它收尾可能等过了整点，重新算
-        elif self.child and want == "尼奥" and self.child.silent_s() > SILENT_S:
-            finish(self.child)              # 守稀有等刷新时本来就没动静，只看尼奥
-            self.exited()
+        elif self.child and want in WATCHED and (self.child.no_battle_s() > NO_BATTLE_S
+                                                 or self.child.silent_s() > SILENT_S):
+            say(f"{want} {NO_BATTLE_S} 秒没入战，重开")
+            finish(self.child)
+            if self.child.fought:
+                self.child = None           # 打着打着断的，直接重开
+            else:
+                self.exited()               # 开了一场都没打成，算出错
             return
         if want and not self.child and time.time() >= self.not_before:
             self.child = launch(want, COMMANDS[want])

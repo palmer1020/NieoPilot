@@ -192,7 +192,7 @@ def furnace(monkeypatch, results, pairs=2):
     monkeypatch.setattr(R, "fuse_once", lambda recipe, trait: log["fuse"].append(trait) or results[len(log["fuse"]) - 1])
     monkeypatch.setattr(R, "restore", lambda: log.__setitem__("restored", log["restored"] + 1) or True)
     patch(monkeypatch, grab=lambda: None, dialog_kind=lambda a: None, clear_dialogs=lambda **k: 0,
-          mode_start=lambda: log.__setitem__("started", log.get("started", 0) + 1) or True)
+          back_online=lambda **k: True, mode_start=lambda: log.__setitem__("started", log.get("started", 0) + 1) or True)
     return log
 
 
