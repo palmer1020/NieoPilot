@@ -1,8 +1,10 @@
+import time
+
 import pytest
 
 from pilot.act import dialogs, screen
 from pilot.see import dialogs as see
-from tests.pilot.fake_game import draw_one, draw_two, draw_two2
+from tests.pilot.fake_game import draw_one, draw_person, draw_two, draw_two2, draw_two_low
 
 
 def test_kinds(game):
@@ -82,3 +84,52 @@ def test_shop_cards_are_not_a_dialog(game):
     assert see.classify(screen.grab()) == (None, None)
 
 
+@pytest.mark.parametrize("two, xy", [("confirm", see.TWO_LOW_OK), ("cancel", see.TWO_LOW_CANCEL)])
+def test_low_two_buttons(game, two, xy):
+    draw_two_low(game)
+    assert see.dialog_kind(screen.grab()) == "two_low"
+    game.on_click = lambda x, y: game.clear()
+    assert dialogs.handle_dialogs(two=two, quiet=0.2) == [("two_low", two)]
+    assert game.clicks == [xy]
+
+
+def test_guard_closes_person_panel(game):
+    draw_person(game)
+    assert dialogs.GlobalDialogGuard().look(screen.grab()) == "人物面板"
+    assert game.clicks == [see.PERSON_PANEL_CLOSE]
+
+
+def test_guard_reports_a_box_that_never_closes(game):
+    g = dialogs.GlobalDialogGuard()
+    draw_one(game)
+    for _ in range(g.STUCK_N):
+        assert not g.stuck
+        g.look(screen.grab())
+    assert g.stuck == "1and1"
+
+
+def test_guard_saves_unknown_box_without_clicking(game, tmp_path):
+    game.paint((400, 250, 800, 480), (255, 255, 255))
+    game.paint((700, 425, 780, 455), (60, 140, 220))
+    g = dialogs.GlobalDialogGuard()
+    for _ in range(4):
+        assert g.look(screen.grab()) == ""
+    assert game.clicks == []
+    assert len(list((tmp_path / "shots").rglob("*unknown_box.png"))) == 1
+
+
+def test_guard_runs_in_background_and_can_pause(game):
+    game.on_click = lambda x, y: game.clear()
+    with dialogs.dialog_guard(0.02) as g:
+        with dialogs.dialog_guard() as same:
+            assert same is g
+        with dialogs.guard_paused():
+            time.sleep(0.1)
+            draw_one(game)
+            time.sleep(0.2)
+            assert game.clicks == []
+        for _ in range(100):
+            if game.clicks:
+                break
+            time.sleep(0.02)
+    assert game.clicks == [see.ONE_OK]

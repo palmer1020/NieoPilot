@@ -47,9 +47,9 @@ def res(tmp_path):
 def test_apply_check_restore(res):
     before = snapshot(res)
     s = P.PetSwf(res)
-    assert s.check()
+    assert s.check() and s.glance()
     s.apply()
-    assert s.check() == []
+    assert s.check() == s.glance() == []
     live = lambda p: (res / p).read_bytes()
     assert live("pet/swf/1.swf") == s.templates[s.colors["1"]]
     assert live("pet/swf/99999999.swf") == s.templates["红"]
@@ -77,7 +77,7 @@ def test_game_update_becomes_new_original(res):
     put(res / "pet/sound/a.bin", b"new sound")
     s = P.PetSwf(res)
     s.apply()
-    assert s.check() == []
+    assert s.check() == s.glance() == []
     assert (res / "pet/swf_og/1.swf").read_bytes() == b"new pet1"
     assert (s.old / "pet/swf_og/1.swf").read_bytes() == b"pet1"
     assert (res / "nono/super/nono_1.og.swf").read_bytes() == b"nono1"

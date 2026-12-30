@@ -28,11 +28,11 @@
 |---|---|
 | `act/screen.py` | `grab` `click` `ck` `say` `save` `wait` `wait_box_change` `ui_stable` `last_map` `reader` `game` |
 | `see/probes.py` | `mean_rgb` `px` `near` `diff` `btn` `tpl` `match` `find` |
-| `see/dialogs.py` | `dialog_kind` `classify` `dlg` `two_btn` `two2_btn` `victory_open` `person_panel_open` `loading_open` 和按钮坐标 |
-| `act/dialogs.py` | `handle_dialogs` `clear_dialogs` `GlobalDialogGuard` |
+| `see/dialogs.py` | `dialog_kind` `TWO_KINDS` `two_xy` `unknown_box` `classify` `dlg` `two_btn` `two2_btn` `victory_open` `person_panel_open` `loading_open` 和按钮坐标 |
+| `act/dialogs.py` | `handle_dialogs` `clear_dialogs` `dialog_guard` `guard_paused` |
 | `act/walk.py` | `xxabb` `crazy_click` `goto_click` `walk` `map_ready` `goto_planet` `goto_other_galaxy` |
 | `act/bag.py` | `open_bag` `bag_to` `bag_ok` `slot_colors` `recover_colors` `set_first` `follow` `prep_pets` `heal_page1` |
-| `act/login.py` | `refresh_to_shield` `login_only` `reconnect` `mode_start` `nier_restart_due` |
+| `act/login.py` | `refresh_to_shield` `login_only` `reconnect` `mode_start` `kicked` `back_online` `nier_restart_due` |
 | `act/bonus.py` | `bonus_open` `bonus_hold` |
 | `see/maps.py` | `load_map_attr` `load_stand_ok` `map_pt` `map_probe` |
 | `base/stop.py` | `check_stop` `Stopped` `stop_file` |

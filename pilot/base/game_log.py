@@ -30,6 +30,7 @@ class GameLog:
         self._left_off = ("", 0)                    # 出错重开同一个文件时从这里接着读
         self.path = ""
         self.last_map: Optional[int] = None         # 最近一次加载的地图；在登录页时是 None
+        self.at_login = False                       # 日志里最后出现的是登录页
         self._opened_at = 0.0
         self._line_at = 0.0
 
@@ -94,9 +95,11 @@ class GameLog:
             self._note_map(log_lines.clean(raw))
 
     def _note_map(self, line: str) -> None:
-        if log_lines.line_has_login_swf(line):
-            self.last_map = None
-        self.last_map = log_lines.first_map_id_in_line(line) or self.last_map
+        m = log_lines.first_map_id_in_line(line)
+        if m is not None:
+            self.last_map, self.at_login = m, False
+        elif log_lines.line_has_login_swf(line):
+            self.last_map, self.at_login = None, True
 
     def _read(self) -> bool:
         chunk = self._file.read() if self._file else b""
