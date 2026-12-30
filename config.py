@@ -135,7 +135,7 @@ GAME_NONO_SUPER_DIR = os.path.join(GAME_ASSET_BASE_PATH, "nono", "super")
 GAME_NEWNPC_MULTI_DIR = os.path.join(GAME_ASSET_BASE_PATH, "newNpc", "multi")
 
 # 9. 项目数据目录
-HV_SAMPLES_PATH = os.path.join(BASE_PATH, "hv_samples")
+PB_SAMPLES_PATH = os.path.join(BASE_PATH, "pb_samples")
 BASELINE_DATA_PATH = os.path.join(BASE_PATH, "baseline_data")
 
 # 10. 日常任务脚本顺序
