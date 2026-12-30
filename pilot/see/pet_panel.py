@@ -1,4 +1,7 @@
-"""精灵背包右边信息栏上的数字：序号、等级、个体、六项能力值和学习力。用自己的数字小图，不靠 tesseract。"""
+"""精灵背包右边信息栏上的数字：序号、等级、个体、六项能力值和学习力。用自己的数字小图，不靠 tesseract。
+
+need 是「升级所需经验值」。
+"""
 import functools
 import os
 from typing import Dict, List, Optional
@@ -12,9 +15,9 @@ STATS = {"atk": "攻击", "satk": "特攻", "sp": "速度", "def": "防御", "sd
 _ROW = {"atk": 329.3, "def": 329.3, "satk": 359.0, "sdef": 359.0, "sp": 389.0, "hp": 389.0}
 _COL = {"atk": (697.0, 766.0), "satk": (697.0, 766.0), "sp": (697.0, 766.0),
         "def": (866.0, 934.7), "sdef": (866.0, 934.7), "hp": (866.0, 934.7)}
-START = {"id": (803.0, 159.0), "lv": (803.0, 212.0), "dv": (889.0, 212.0),
+START = {"id": (803.0, 159.0), "lv": (803.0, 212.0), "dv": (889.0, 212.0), "need": (891.0, 239.2),
          **{s: (_COL[s][0], _ROW[s]) for s in STATS}, **{"ev_" + s: (_COL[s][1], _ROW[s]) for s in STATS}}
-MOST = {"id": 4, "hp": 4}       # 最多几位，没写的是 3 位
+MOST = {"id": 4, "hp": 4, "need": 7}       # 最多几位，没写的是 3 位
 PITCH = 8.95
 CELL = (11, 15)
 DIGITS = "pet_digits.npz"

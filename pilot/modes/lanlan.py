@@ -143,15 +143,23 @@ def fighter_class():
         potion = True       # False = 不喝大血药、不用 PP 药
 
         def settle(self, wait: float = 6.0):
-            """等结算框 → 点确认 → 奖励框一个个点掉。返回 "win" / "lose" / None（没等到）。"""
-            res, end = None, time.time() + wait
+            """等结算框 → 点确认 → 奖励框一个个点掉。返回 "win" / "lose" / None（没等到）。
+
+            「胜利」弹出来时会先闪白，看着像失败，所以连着两次认成一样才算。
+            """
+            res, last, end = None, None, time.time() + wait
             while time.time() < end and not res:
                 check_stop("等结算")
-                res = result_probe(self.grab())
-                time.sleep(0 if res else 0.1)
+                now = result_probe(self.grab())
+                res = now if now == last else None
+                last = now
+                time.sleep(0 if res else 0.25)
             if res:
                 self.emit(f"结算框：{'胜利' if res == 'win' else '失败'}")
                 self.click(*XY["结算确认"])
+                time.sleep(0.4)
+                if result_probe(self.grab()) == res:        # 没点上
+                    self.click(*XY["结算确认"])
             quiet, end = time.time(), time.time() + 20
             while time.time() - quiet < 1.5 and time.time() < end:
                 check_stop("点奖励框")
