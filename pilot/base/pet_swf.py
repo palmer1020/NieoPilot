@@ -142,7 +142,8 @@ def is_blank(swf: bytes) -> bool:
 # ---- 备份和写入 ----
 
 class PetSwf:
-    def __init__(self, res: Optional[Path] = None):
+    def __init__(self, res: Optional[Path] = None, tell: Callable[[str], None] = lambda _words: None):
+        self.tell = tell        # 每开始一个文件夹说一句，几分钟里不至于没动静
         self.res = Path(res) if res else resource_dir()
         self.old = self.res.parent.parent.parent / "petswf_old" / time.strftime("%Y%m%d_%H%M%S")
         self.colors: Dict[str, str] = json.loads(COLOR_FILE.read_text(encoding="utf-8"))
@@ -213,6 +214,7 @@ class PetSwf:
         return said
 
     def _swap(self, live: str, og: str, ours: Ours, content: Content) -> str:
+        self.tell(f"正在换 {live}")
         saved = self._backup(self.res / live, self.res / og, ours)
         changed = self._write(self.res / live, self.res / og, content)
         return f"{live}：换了 {changed} 个，新存原版 {saved} 个"
@@ -254,6 +256,7 @@ class PetSwf:
             raise RuntimeError(f"新旧两份都在，分不清该用哪份：{both}。先跑一次 apply 再还原")
         said = []
         for live, og in {**DYED, FLY: FLY_OG, FIGHT: FIGHT_OG}.items():
+            self.tell(f"正在还原 {live}")
             keep = self.res / og
             n = self._write(self.res / live, keep, lambda name: (keep / name).read_bytes())
             said.append(f"{live}：还原 {n} 个")
@@ -274,6 +277,7 @@ class PetSwf:
         bad = []
         for live, og, content in [(a, b, self.dyed) for a, b in DYED.items()] + [
                 (FLY, FLY_OG, self.fly), (FIGHT, FIGHT_OG, None)]:
+            self.tell(f"正在核对 {live}")
             names = sorted(f.name for f in (self.res / live).glob("*.swf"))
             lost = [n for n in names if not (self.res / og / n).is_file()]
             if lost:

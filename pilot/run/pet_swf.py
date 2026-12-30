@@ -5,6 +5,7 @@
     python -m pilot.run.pet_swf restore    一键还原成原版
 """
 import argparse
+import functools
 import sys
 
 from pilot.base.pet_swf import PetSwf, game_running
@@ -17,8 +18,9 @@ def main(argv=None) -> int:
     if what != "check" and game_running():
         print("游戏还开着，没有动任何文件。先关掉游戏。")
         return 2
-    s = PetSwf()
-    print(s.res)
+    say = functools.partial(print, flush=True)
+    s = PetSwf(tell=say)
+    say(s.res)
     if what != "check":
         print("\n".join(getattr(s, what)()))
     if what == "restore":
