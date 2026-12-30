@@ -52,7 +52,7 @@ def apply(cur, p):
 def test_every_recommended_pet_is_reachable(left):
     for pid in P.SHEET:
         nature, target = P.recommended(pid)
-        up = P.UP.get(nature)
+        up = P.up_of(nature)
         p = P.plan({}, target, left, up)
         end = apply({}, p)
         assert max(end.values()) <= P.CAP and sum(end.values()) <= P.TOTAL

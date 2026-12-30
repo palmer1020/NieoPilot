@@ -233,7 +233,7 @@ class Trainer:
             if self.target is None and row is None:
                 raise Halt(f"推荐表里没有 {self.as_id or pid}，要自己写目标")
             if self.target is None:
-                self.up, self.target = P.UP.get(row[0]), row[1]
+                self.up, self.target = P.up_of(row[0]), row[1]
         elif pid is not None and pid != self.pid and self.as_id is None:
             raise Halt(f"首发变成 {pid} 了，原来是 {self.pid}")
         self.pid = pid or self.pid

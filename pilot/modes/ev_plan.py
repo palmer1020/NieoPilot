@@ -10,17 +10,18 @@ import os
 from typing import Dict, Optional
 
 from pilot.base.config import DATA_DIR
+from pilot.see.natures import NATURES
 from pilot.see.pet_panel import STATS
 
 CAP, TOTAL = 255, 510
 KINDS = (18, 2, 9, 1)
-# 性格 → ×1.1 的那项
-UP = {"固执": "atk", "勇敢": "atk", "顽皮": "atk", "孤独": "atk", "保守": "satk", "冷静": "satk", "马虎": "satk", "稳重": "satk",
-      "胆小": "sp", "急躁": "sp", "开朗": "sp", "天真": "sp", "大胆": "def", "悠闲": "def", "调皮": "def", "无虑": "def",
-      "沉着": "sdef", "慎重": "sdef", "狂妄": "sdef", "温顺": "sdef"}
-
 with open(os.path.join(DATA_DIR, "pet_ev.json"), encoding="utf-8") as _f:
     SHEET = json.load(_f)["推荐"]
+
+
+def up_of(nature: str) -> Optional[str]:
+    """性格加成的是哪一项。"""
+    return NATURES.get(nature, (None, None))[0]
 
 
 def recommended(pid: int) -> Optional[tuple]:
