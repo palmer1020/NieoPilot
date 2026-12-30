@@ -56,34 +56,6 @@
 
 新模式要打架时继承 `WildFight`，只写「这一回合做什么」，传给 `battle_loop`；数回合、换阵亡的精灵、判断打完都不用再写。
 新加一张野外图只改 `data/maps/` 里的数据。
-
-## 操作界面
-
-`python -m pilot.run.panel`。选号、点按钮开模式、看日志、停。按钮写在 `data/panel.json`，加按钮不用改代码。
-一个号同时只开一件事；关掉界面，正在跑的模式不会停。
-
-## 收 QQ 群里的兑换码
-
-在 QQ 里把群聊单独开成一个窗口，群名写进 `pilot/local.json` 的 `"qq_group"`，再跑 `python -m pilot.modes.qq_reader`。
-加 `watch` 就每分钟看一次聊天。只读，不发消息。收到的码用 `python -m pilot.modes.cdk run` 兑换。
-
-## 普通 PetSWF
-
-游戏资源的日常状态。换新电脑、游戏更新后，关掉游戏跑一次 `python -m pilot.run.pet_swf apply`，几分钟跑完再开游戏。
-`check` 只看有没有换好，`restore` 全部还原。
-
-| 项目 | 文件夹（`NieoData/resource/` 下） | 换成什么 |
-|---|---|---|
-| 精灵 | `pet/swf`、`groupFightResource/pet` | 染色毛球，按 `data/furball_colors.json` |
-| 坐骑 | `groupFightResource/flyPet` | 全都不显示 |
-| 对战模型 | `fightResource/pet/swf` | 空白，动画时间不变 |
-| NoNo | `nono/super/nono_1~4`，`nono` 和 `nono/super` 的 `action`、`exp` | 用 nono_5；动作表情改名 `_og` |
-| NPC | `newNpc/multi/4.swf` | 改名 `_og` |
-| 叫声 | `pet/sound` | 改名 `_og`，稀有识别靠它 |
-| 技能特效 | `groupFightResource/skill`、`fightResource/skill` 里的 4 个散文件 | 改名 `_og` |
-
-原版都在旁边的 `_og` 里。客户端程序不动，战斗模块用官方的。
-
 ## 跑测试
 
 ```
@@ -111,3 +83,30 @@ python -m pytest tests/pilot
 - `server_digit_3.png`：选服务器页上的编号「3」
 
 `uids` 用来在多开时认出哪个窗口是哪个号。`screens` 不写就按屏幕数量自动分。
+
+## 操作界面
+
+`python -m pilot.run.panel`。选号、点按钮开模式、看日志、停。按钮写在 `data/panel.json`，加按钮不用改代码。
+一个号同时只开一件事；关掉界面，正在跑的模式不会停。
+
+## 收 QQ 群里的兑换码
+
+在 QQ 里把群聊单独开成一个窗口，群名写进 `pilot/local.json` 的 `"qq_group"`，再跑 `python -m pilot.modes.qq_reader`。
+加 `watch` 就每分钟看一次聊天。只读，不发消息。收到的码用 `python -m pilot.modes.cdk run` 兑换。
+
+## 普通 PetSWF
+
+游戏资源的日常状态。换新电脑、游戏更新后，关掉游戏跑一次 `python -m pilot.run.pet_swf apply`，几分钟跑完再开游戏。
+`check` 只看有没有换好，`restore` 全部还原。
+
+| 项目 | 文件夹（`NieoData/resource/` 下） | 换成什么 |
+|---|---|---|
+| 精灵 | `pet/swf`、`groupFightResource/pet` | 染色毛球，按 `data/furball_colors.json` |
+| 坐骑 | `groupFightResource/flyPet` | 全都不显示 |
+| 对战模型 | `fightResource/pet/swf` | 空白，动画时间不变 |
+| NoNo | `nono/super/nono_1~4`，`nono` 和 `nono/super` 的 `action`、`exp` | 用 nono_5；动作表情改名 `_og` |
+| NPC | `newNpc/multi/4.swf` | 改名 `_og` |
+| 叫声 | `pet/sound` | 改名 `_og`，稀有识别靠它 |
+| 技能特效 | `groupFightResource/skill`、`fightResource/skill` 里的 4 个散文件 | 改名 `_og` |
+
+原版都在旁边的 `_og` 里。客户端程序不动，战斗模块用官方的。
