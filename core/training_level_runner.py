@@ -547,8 +547,8 @@ class TrainingLevelRunner:
             # 没停，说明这批打满了 battles_per_batch（通常=30）并且连接脚本已在批末执行
             # 直接继续下一批
 
-    HV_KEY_CONTAINS = "人机验证信息"
-    HV_TRIGGER_WORDS = ("正面", "侧面", "背面")
+    PB_KEY_CONTAINS = "玩奖金信息"
+    PB_TRIGGER_WORDS = ("正面", "侧面", "背面")
 
     def _find_key_contains(self, s: str):
         for k in self.regions.keys():

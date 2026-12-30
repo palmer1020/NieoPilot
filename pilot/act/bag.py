@@ -186,8 +186,15 @@ def hp_ratios(a=None) -> List[float]:
 
 
 def recover_slot(slot: int) -> bool:
-    """恢复这一格。游戏只恢复选中的那只；满血也会出提示框。"""
-    for _ in range(3):
+    """恢复这一格。游戏只恢复选中的那只；满血也会出提示框。
+
+    实测有过一次：同一格连点 3 下都没出框，换到下一格就正常。所以没出框时先选一下别的格再回来。
+    """
+    for i in range(3):
+        if i:
+            other = next((n for n, c in enumerate(slot_colors(), 1) if c and n != slot), None)
+            if other:
+                select_slot(other)
         if not select_slot(slot):
             return False
         color = slot_colors()[slot - 1]

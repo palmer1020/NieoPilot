@@ -23,7 +23,7 @@ from core.kernel_log_match import (
     RE_FIGHT_PET,
 )
 from core.utils import window_manager
-from core.human_verify_watcher import HumanVerifyWatcher
+from core.play_bonus_watcher import PlayBonusWatcher
 
 import logging
 log = logging.getLogger(__name__)
@@ -79,7 +79,7 @@ class BattleRunner:
     """
     击败模式（第二环节）+ 你新增的两件事：
     A) 每 5 场自动训练室恢复一次（Stage0）
-    B) Stage1.5 人机验证初步：检测 pet/swf burst -> OCR + 截图入库 + 自动暂停
+    B) Stage1.5 玩奖金
     """
 
     # ---------- 你已有/约定的 region key ----------
@@ -89,9 +89,8 @@ class BattleRunner:
     # 与 UnifiedBattleFramework 兜底默认一致：仅高级
     _CAPSULE_CYCLE_TIERS = ("high",)
 
-    # ---------- 人机验证 region key ----------
-    KEY_HV_PANEL = "人机验证.人机验证"
-    KEY_HV_TEXT = "人机验证.人机验证信息"
+    KEY_PB_PANEL = "玩奖金.玩奖金"
+    KEY_PB_TEXT = "玩奖金.玩奖金信息"
 
     # ---------- 训练室恢复（每 5 场一次）的 region key（你按自己的实际命名改这里即可） ----------
     # 这四个动作就是你说的 Stage0：“打开背包 -> 恢复 -> 确认 -> 关闭背包”
@@ -110,10 +109,9 @@ class BattleRunner:
     CAPSULE_THROW_INTERVAL_S = 1.0
     CAPSULE_THROW_MAX_SINGLE_CLICKS = 15
 
-    # ---------- 人机验证样本保存 ----------
-    HV_SAVE_ROOT_REL = os.path.join("assets", "human_verify")
-    HV_UNLABELED = "未处理"
-    HV_LABELED = "已处理"
+    PB_SAVE_ROOT_REL = os.path.join("assets", "play_bonus")
+    PB_UNLABELED = "未处理"
+    PB_LABELED = "已处理"
 
     def __init__(self, bot, regions, template_root: str):
         self.bot = bot
@@ -124,22 +122,21 @@ class BattleRunner:
         self._capsule_cycle_index = 0
 
         self._kernel_q = deque(maxlen=6000)
-        from config import HV_SAMPLES_PATH
-        self.hv_watcher = HumanVerifyWatcher(self.bot, self.regions, save_root=HV_SAMPLES_PATH)
-        self._hv_prebattle = True  # 用于限制只在“入战前”判定 burst
+        from config import PB_SAMPLES_PATH
+        self.pb_watcher = PlayBonusWatcher(self.bot, self.regions, save_root=PB_SAMPLES_PATH)
+        self._pb_prebattle = True  # 用于限制只在“入战前”判定 burst
         self._kernel_cb = None
 
         self.PROBE_BLUE = os.path.join(self.template_root, self.PROBE_BLUE_REL)
         self.PROBE_GRAY = os.path.join(self.template_root, self.PROBE_GRAY_REL)
 
-        # 人机验证 burst 缓冲
         self._pet_burst = deque()  # (ts, pet_id)
-        self._hv_cooldown_until = 0.0
+        self._pb_cooldown_until = 0.0
 
         # 统计：用于“每5场恢复一次”
         self._battle_count = 0
-        from config import HV_SAMPLES_PATH
-        self.hv_watcher = HumanVerifyWatcher(self.bot, self.regions, save_root=HV_SAMPLES_PATH)
+        from config import PB_SAMPLES_PATH
+        self.pb_watcher = PlayBonusWatcher(self.bot, self.regions, save_root=PB_SAMPLES_PATH)
         self._click_log_throttle: Dict[str, float] = {}  # 点击日志节流
 
 
@@ -258,25 +255,25 @@ class BattleRunner:
         x1, y1, x2, y2 = self._outer_bbox(r)
         return window_manager.grab_game_bbox(x1, y1, x2, y2)
     
-    def _hv_consume_kernel_line(self, line: str):
+    def _pb_consume_kernel_line(self, line: str):
         # 只在入战前监听（你要求的“发起对战到 petItem 前”）
-        if not getattr(self, "_hv_prebattle", True):
+        if not getattr(self, "_pb_prebattle", True):
             return
 
-        hv = getattr(self, "hv_watcher", None)
-        if not hv:
+        pb = getattr(self, "pb_watcher", None)
+        if not pb:
             return
 
-        evt = hv.observe_lines([line])
+        evt = pb.observe_lines([line])
         if not evt:
             return
 
         self.bot.emit_and_log(
-            f"🧩 检测到疑似人机验证 pet/swf burst：stack={evt.get('stack_pid')} opts={evt.get('option_pids')}",
+            f"🧩 检测到疑似玩奖金 pet/swf burst：stack={evt.get('stack_pid')} opts={evt.get('option_pids')}",
             "WARN",
         )
 
-        hv.capture_and_save(evt)
+        pb.capture_and_save(evt)
 
         # 跟你以前一样：自动暂停等待人工处理（空格继续 / ESC 中止）
         self.bot.is_paused = True
@@ -521,17 +518,16 @@ class BattleRunner:
         return "未知"
 
     # -------------------------
-    # Stage1.5 人机验证：截图入库 + 自动暂停
     # -------------------------
-    def _ensure_hv_dirs(self) -> Tuple[str, str]:
-        from config import HV_SAMPLES_PATH
-        unlab = os.path.join(HV_SAMPLES_PATH, self.HV_UNLABELED)
-        lab = os.path.join(HV_SAMPLES_PATH, self.HV_LABELED)
+    def _ensure_pb_dirs(self) -> Tuple[str, str]:
+        from config import PB_SAMPLES_PATH
+        unlab = os.path.join(PB_SAMPLES_PATH, self.PB_UNLABELED)
+        lab = os.path.join(PB_SAMPLES_PATH, self.PB_LABELED)
         os.makedirs(unlab, exist_ok=True)
         os.makedirs(lab, exist_ok=True)
         return unlab, lab
 
-    def _capture_human_verify(self, pet_ids_last4: List[int]):
+    def _capture_play_bonus(self, pet_ids_last4: List[int]):
         # 1) 最大化窗口
         try:
             window_manager.maximize_window()
@@ -542,28 +538,28 @@ class BattleRunner:
         ocr_text = ""
         side = "未知"
         try:
-            info_img = self._grab_region_outer(self.KEY_HV_TEXT)
+            info_img = self._grab_region_outer(self.KEY_PB_TEXT)
             if info_img is not None:
                 ocr_text = self._ocr_text(info_img)
                 side = self._parse_view_side(ocr_text)
         except Exception:
             pass
 
-        self.bot.emit_and_log(f"🧩 人机验证：OCR={ocr_text or '(空)'} | 解析={side}", "WARN")
+        self.bot.emit_and_log(f"🧩 玩奖金：OCR={ocr_text or '(空)'} | 解析={side}", "WARN")
 
         # 3) 截图整个验证面板
         panel_img = None
         try:
-            panel_img = self._grab_region_outer(self.KEY_HV_PANEL)
+            panel_img = self._grab_region_outer(self.KEY_PB_PANEL)
         except Exception as e:
-            self.bot.emit_and_log(f"❌ 人机验证截图失败：{e}", "ERROR")
+            self.bot.emit_and_log(f"❌ 玩奖金截图失败：{e}", "ERROR")
             return
 
         if panel_img is None:
-            self.bot.emit_and_log("❌ 人机验证截图失败：grab 返回 None", "ERROR")
+            self.bot.emit_and_log("❌ 玩奖金截图失败：grab 返回 None", "ERROR")
             return
 
-        unlab_dir, _ = self._ensure_hv_dirs()
+        unlab_dir, _ = self._ensure_pb_dirs()
         ts = time.strftime("%Y%m%d_%H%M%S")
         pet_str = "-".join(str(x) for x in pet_ids_last4)
         fname = f"{ts}__{side}__{pet_str}.png"
@@ -582,17 +578,16 @@ class BattleRunner:
         with open(meta_path, "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False, indent=2)
 
-        self.bot.emit_and_log(f"💾 人机验证样本已保存：{img_path}", "SUCCESS")
+        self.bot.emit_and_log(f"💾 玩奖金样本已保存：{img_path}", "SUCCESS")
 
-        # 4) 自动暂停，等你手动处理；空格继续 / ESC 中止
         self.bot.is_paused = True
-        self.bot.emit_and_log("⏸ 已自动暂停：请手动完成人机验证，完成后按【空格】继续", "SYSTEM")
+        self.bot.emit_and_log("⏸ 已自动暂停：请手动完成玩奖金，完成后按【空格】继续", "SYSTEM")
 
-    def _hv_burst_update_and_maybe_trigger(self, line: str):
+    def _pb_burst_update_and_maybe_trigger(self, line: str):
         now = time.time()
 
         # cooldown：避免同一波重复触发
-        if now < self._hv_cooldown_until:
+        if now < self._pb_cooldown_until:
             return
 
         pid = self._extract_pet_swf_id(line)
@@ -605,7 +600,6 @@ class BattleRunner:
         while self._pet_burst and (now - self._pet_burst[0][0]) > 1.2:
             self._pet_burst.popleft()
 
-        # 至少 4 条才认为可能是人机
         if len(self._pet_burst) < 4:
             return
 
@@ -613,12 +607,12 @@ class BattleRunner:
         last4 = ids[-4:]
 
         # 触发一次
-        self._hv_cooldown_until = now + 6.0
+        self._pb_cooldown_until = now + 6.0
         self._pet_burst.clear()
 
-        self.bot.emit_and_log(f"🧩 检测到疑似人机验证 pet/swf burst：{last4}", "WARN")
+        self.bot.emit_and_log(f"🧩 检测到疑似玩奖金 pet/swf burst：{last4}", "WARN")
         # 捕获 + 暂停
-        self._capture_human_verify(last4)
+        self._capture_play_bonus(last4)
 
     # -------------------------
     # 每 5 场训练室恢复一次（Stage0）
@@ -724,20 +718,19 @@ class BattleRunner:
         round1_hook_fired = False
 
         t0 = time.time()
-        # --- 人机验证：每次触发对战后，入战前循环 OCR 扫描，直到 petItem/fallback 入战 ---
-        hv_found = False
-        hv_last_text = ""
-        hv_next_scan = t0 + 1.5      # 你之前定的 1.5s
-        hv_interval = 0.25
-        hv_finalized = False
+        pb_found = False
+        pb_last_text = ""
+        pb_next_scan = t0 + 1.5      # 你之前定的 1.5s
+        pb_interval = 0.25
+        pb_finalized = False
 
-        def _hv_finalize_once():
-            nonlocal hv_finalized
-            if hv_finalized:
+        def _pb_finalize_once():
+            nonlocal pb_finalized
+            if pb_finalized:
                 return
-            hv_finalized = True
-            if not hv_found:
-                self.bot.emit_and_log("🤖 无人机验证", "INFO")
+            pb_finalized = True
+            if not pb_found:
+                self.bot.emit_and_log("🤖 无玩奖金", "INFO")
 
 
 
@@ -768,25 +761,25 @@ class BattleRunner:
                     time.sleep(0.05)
 
                 # 1) 内核队列
-                self._hv_prebattle = (round_idx == 0)
+                self._pb_prebattle = (round_idx == 0)
 
                 # 入战前扫描（直到 round_idx 变成 1 才停止）
-                if (round_idx == 0) and (not hv_found) and getattr(self, "hv_watcher", None):
+                if (round_idx == 0) and (not pb_found) and getattr(self, "pb_watcher", None):
                     now = time.time()
-                    if now >= hv_next_scan:
-                        hv_next_scan = now + hv_interval
+                    if now >= pb_next_scan:
+                        pb_next_scan = now + pb_interval
                         try:
-                            txt = self.hv_watcher.scan_info_text()
+                            txt = self.pb_watcher.scan_info_text()
                             if txt:
-                                hv_last_text = txt
-                            if txt and self.hv_watcher.contains_keywords(txt):
-                                hv_found = True
-                                self.bot.emit_and_log(f"🧩 人机验证信息OCR：{txt!r}", "WARN")
-                                meta = self.hv_watcher.capture_and_save_text(txt)
+                                pb_last_text = txt
+                            if txt and self.pb_watcher.contains_keywords(txt):
+                                pb_found = True
+                                self.bot.emit_and_log(f"🧩 玩奖金信息OCR：{txt!r}", "WARN")
+                                meta = self.pb_watcher.capture_and_save_text(txt)
                                 if meta:
-                                    self.bot.emit_and_log(f"📸 人机验证已截图入库：{meta}", "SYSTEM")
+                                    self.bot.emit_and_log(f"📸 玩奖金已截图入库：{meta}", "SYSTEM")
                         except Exception as e:
-                            self.bot.emit_and_log(f"⚠ 人机验证OCR扫描异常: {e}", "WARN")
+                            self.bot.emit_and_log(f"⚠ 玩奖金OCR扫描异常: {e}", "WARN")
 
                 while self._kernel_q:
                     line = self._kernel_q.popleft()
@@ -804,7 +797,7 @@ class BattleRunner:
                     # ✅ 第一回合信号：petItem/icon
                     if round_idx == 0 and self._has_peticon(line):
                         round_idx = 1
-                        _hv_finalize_once()
+                        _pb_finalize_once()
                         self.bot.emit_and_log("✅ 已入对战：请选择技能 回合数1", "INFO")
 
                         # 自动点技能（不管是1还是4）
@@ -833,7 +826,7 @@ class BattleRunner:
                     state, s_blue, s_gray = self._detect_probe(probe_model)
                     if state == "BLUE" and s_blue >= 0.90:
                         round_idx = 1
-                        _hv_finalize_once()
+                        _pb_finalize_once()
                         self.bot.emit_and_log(
                             f"✅ 已入对战：请选择技能（fallback=探针BLUE {s_blue:.3f}） 回合数1",
                             "INFO",

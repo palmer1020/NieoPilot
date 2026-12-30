@@ -83,7 +83,7 @@ class NewNieoLoop:
 
     # --- 时间和画面
     def now(self) -> float:
-        """模式里的时间。等本人处理玩奖金的那段不算，所以不会因此超时去刷新。"""
+        """模式里的时间。"""
         return time.time() - S.held_s
 
     def grab(self):
@@ -331,7 +331,7 @@ class NewNieoLoop:
     def full_restart(self, home) -> bool:
         """刷新登录 → 恢复、首发、跟随 → 到点的元神、孵化 → 走回主图。"""
         try:
-            self.grab()         # 玩奖金框开着时先等本人处理，不靠刷新跳过
+            self.grab()
         except CaptureError:
             pass                # 游戏窗口没了，只能重开
         if instance() == "main":
