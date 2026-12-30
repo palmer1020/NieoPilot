@@ -272,6 +272,20 @@ class PetSwf:
                 said.append(f"{rel}：已改回")
         return said
 
+    def glance(self, each: int = 5) -> List[str]:
+        """快看一眼，不到一秒：每个文件夹均匀抽 each 个。返回不对的地方；要全查用 check。"""
+        bad = []
+        for live, og, same in [(a, b, self.dyed) for a, b in DYED.items()] + [(FLY, FLY_OG, self.fly), (FIGHT, FIGHT_OG, None)]:
+            names = sorted(f.name for f in (self.res / live).glob("*.swf"))
+            for n in names[::max(1, len(names) // each)]:
+                data = (self.res / live / n).read_bytes()
+                if not (self.res / og / n).is_file() or not (data == same(n) if same else is_blank(data)):
+                    bad.append(f"{live}/{n}")
+                    break
+        d = self.res / NONO
+        bad += [f"{NONO}/{s}.swf" for s in NONO_SLOTS if (d / f"{s}.swf").read_bytes() != (d / "nono_5.swf").read_bytes()]
+        return bad + [f"{rel} 没隐藏" for rel in HIDE if (self.res / rel).exists()]
+
     def check(self) -> List[str]:
         """只看不改。返回不对的地方，空的就是全部到位。"""
         bad = []
