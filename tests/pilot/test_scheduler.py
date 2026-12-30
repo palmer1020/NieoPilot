@@ -67,7 +67,7 @@ def world(monkeypatch, tmp_path):
 
 @pytest.mark.parametrize("now, want", [
     (at(5, 10), "双塔"), (at(5, 20), "伊特"), (at(5, 21), "尼奥"), (at(6, 0), "双塔"),
-    (at(1, 5), "双塔"), (at(1, 6), "埃尔特"), (at(1, 21), "尼奥"), (at(2, 5), "埃尔特"), (at(2, 6), "资源图"), (at(2, 18), "双塔"), (at(3, 6), "双塔"),
+    (at(1, 5), "双塔"), (at(1, 6), "埃尔特"), (at(1, 21), "尼奥"), (at(2, 5), "埃尔特"), (at(2, 6), "双塔"), (at(2, 18), "双塔"), (at(3, 6), "双塔"),
 ])
 def test_what_to_run(world, now, want):
     assert S.desired(now) == want
