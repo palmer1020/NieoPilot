@@ -16,9 +16,8 @@ from pilot.base import accounts, clock
 from pilot.base.stop import instance
 from pilot.battle import wild_fight as WF
 from pilot.modes import wild_travel
-from pilot.modes.new_nieo_loop import LEAD, MAX_RESTARTS, TEAM, NewNieoLoop
+from pilot.modes.new_nieo_loop import MAX_RESTARTS, NewNieoLoop
 from pilot.see.battle_view import in_battle_panel
-from pilot.see.colors import enemy_color, own_color
 from pilot.see.maps import map_pt
 
 STAR, WOOD, HOUR = 404, 414, 20
@@ -268,21 +267,14 @@ class Ite:
 
     def run(self) -> dict:
         lp = self.lp
-        a = lp.grab()
         if not self.in_hour():
             lp.say("伊特只在北京 20 点到 21 点抓，现在不是")
             return dict(lp.stats)
-        if in_battle_panel(a) and (own_color(a) or enemy_color(a)):
-            lp.say("开局时在战斗里，不动")
+        if lp.in_fight(True):
             return dict(lp.stats)
         if time.localtime().tm_gmtoff != 8 * 3600:
             lp.say("注意：这台电脑不是北京时间，伊特可能进不了战斗")
-        lp.wait_back_on_map(8)
-        lp.pending_recover = [WF.OURS[n] for n in TEAM]
-        ready = bag.prep_pets(heal=TEAM, lead=LEAD) if self.main else self.heal()
-        if ready and self.main:
-            lp._recovered(lp.pending_recover)
-        ok = ready and (go_414() or go_414())
+        ok = lp.full_restart(STAR) and (self.main or self.heal()) and (go_414() or go_414())
         t0 = lp.now()
         while self.in_hour() and not lp.soft_stopped():
             if not ok:

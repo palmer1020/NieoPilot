@@ -137,3 +137,56 @@ def test_recover_goes_to_another_slot_when_stuck(game):
     game.on_click = press
     assert bag.recover_slot(3)
     assert fake.recovered == [3]
+
+
+# --- 登录后的背包流程
+
+def test_check_bags_in_one_opening(game):
+    fake = FakeBag(game)
+    fake.pets[1] = ["红", "橄榄", "黄", "粉", "亮紫", "亮蓝"]
+    assert bag.check_bags(heal=["斯特尔", "该隐"], bag2=True)
+    assert fake.recovered == [2, 5] and fake.pets[1][0] == "橄榄"
+    assert fake.n == 1 and fake.following
+    assert game.clicks.count(point("新系统.精灵背包")) == 1
+    assert game.clicks.count(point("精灵背包.身边跟随")) == 1
+
+
+def test_wrong_bag_one_is_reported_not_emptied(game):
+    fake = FakeBag(game)
+    fake.pets[1][4] = "绿"               # 六种颜色都不同，但该隐不在
+    assert not bag.check_bags(heal=["斯特尔"], repair=lambda: pytest.fail("背包一不许自动换"))
+    assert not fake.recovered and not fake.following and not fake.open
+
+
+def test_wrong_bag_two_is_repaired_when_needed(game):
+    fake = FakeBag(game)
+    right, fake.pets[2] = fake.pets[2], ["灰", "粉", "亮紫", "橄榄", "亮蓝", "黄"]
+    bag.BAG_PROBES["灰"] = bag.BAG_PROBES["红"]
+    try:
+        assert not bag.check_bags(bag2=True)
+        assert bag.check_bags()             # 用不到背包二的模式不看它
+        fake.following = False
+
+        def repair():
+            assert fake.open and fake.n == 2
+            fake.pets[2] = right
+            fake.draw()
+            return True
+
+        assert bag.check_bags(bag2=True, repair=repair) and fake.n == 1 and fake.following
+    finally:
+        del bag.BAG_PROBES["灰"]
+
+
+def test_other_accounts_are_not_checked(game, monkeypatch):
+    fake = FakeBag(game)
+    fake.pets[1] = ["绿", "粉", "红", "灰", "黄", "蓝绿"]
+    bag.BAG_PROBES["绿"] = bag.BAG_PROBES["红"]
+    try:
+        monkeypatch.setenv("NIEO_INSTANCE", "alt")
+        assert bag.check_bags(heal=["斯特尔"]) and fake.following and fake.selected == 2
+        game.clicks.clear()
+        monkeypatch.setenv("NIEO_INSTANCE", "alt3")
+        assert bag.check_bags() and not game.clicks
+    finally:
+        del bag.BAG_PROBES["绿"]

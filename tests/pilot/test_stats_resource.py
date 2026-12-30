@@ -69,7 +69,8 @@ def test_new_map_every_two_hours():
 def run_day(monkeypatch, now, start, bad=()):
     runs = []
 
-    def run_home(lp, home, max_s):
+    def run_home(lp, home, max_s, prepare):
+        assert prepare is (not runs)         # 只有第一张图开局刷新登录
         runs.append((now["t"].hour, home))
         now["t"] += dt.timedelta(seconds=30 if home in bad else max_s)
 

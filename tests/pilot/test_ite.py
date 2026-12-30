@@ -127,7 +127,7 @@ def notes(w):
 def test_wake_shoot_five_then_fight(wood):
     st, _ = run(wood)
     assert st["battles"] == st["caught"] == 2
-    assert wood.did == ["恢复", "进图", "战斗", "恢复", "战斗", "恢复"]
+    assert wood.did == [("刷新", 404), "进图", "战斗", "恢复", "战斗", "恢复"]       # 开局的恢复在刷新登录里
     assert wood.clicks.count(I.CROSS) == 10         # 每只正好 5 发
 
 

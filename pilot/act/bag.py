@@ -25,7 +25,9 @@ AVATAR_BOX = (640, 220, 760, 330)       # 右边信息栏的大头像
 FULL_HP = 0.88                          # 满血实测 90%~97%，血条两端有过渡色
 
 PET_COLOR = {"斯特尔": "橄榄", "艾菲德斯": "红", "该隐": "亮紫", "吉米丽娅": "粉", "鱼龙王": "亮蓝", "闪光波克尔": "黄",
-             "丽莎布布": "橄榄", "诺姆": "黄"}      # 后两只在背包二
+             "丽莎布布": "橄榄", "诺姆": "黄",      # 这两只在背包二
+             "亨姆": "粉"}                         # 小号的跟随
+BAG1 = ("斯特尔", "吉米丽娅", "该隐", "艾菲德斯", "闪光波克尔", "鱼龙王")       # 大号背包二的六只和它们一一同色
 
 
 def _orange(r, g, b):
@@ -304,6 +306,40 @@ def prep_pets(bag: int = 1, heal=(), lead: Optional[str] = None, follow: Optiona
     return close_bag() if close else True
 
 
+def _bag_right(n: int) -> bool:
+    """开着的背包切到 n，六只都在。缺哪只会说出来。"""
+    if bag_to(n) and bag_ok(n) and set(slot_colors()) == {PET_COLOR[p] for p in BAG1}:
+        say(f"背包{'一二'[n - 1]} 6 只齐")
+        return True
+    have = slot_colors()
+    lost = [p if n == 1 else PET_COLOR[p] for p in BAG1 if PET_COLOR[p] not in have]
+    say(f"背包{'一二'[n - 1]}不对：{have}，缺 {'、'.join(lost) or '无'}")
+    save(f"bag{n}_wrong")
+    return False
+
+
+def check_bags(heal=(), lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙王", bag2: bool = False, repair=None) -> bool:
+    """登录后的背包流程，只开一次背包：核对背包二（bag2=True 才看）→ 核对背包一 6 只 → 恢复 heal → 首发 → 跟随。
+
+    repair() 把背包二换回原来的 6 只，在背包开着时调用；不给就不修。背包一不对只报告，不清空。
+    别的号阵容不同，不核对：小号让亨姆跟随，找不到也接着跑；小小号不开背包。
+    """
+    if instance() != "main":
+        if instance() == "alt" and not follow_fish("亨姆", None):
+            say("小号没设好亨姆跟随，接着跑")
+            close_bag()
+        return True
+    if not open_bag():
+        return False
+    if bag2 and not _bag_right(2) and not (repair and repair() and open_bag() and _bag_right(2)):
+        close_bag()
+        return False
+    if not _bag_right(1):
+        close_bag()
+        return False
+    return prep_pets(bag=1, heal=heal, lead=lead, follow=follow)
+
+
 def heal_page1(close: bool = True, check_page: bool = True) -> bool:
     """六只全部恢复。check_page=False 不切背包。"""
     if not open_bag() or (check_page and not bag_to(1)):
@@ -316,5 +352,5 @@ def bag2_open() -> bool:
     return open_bag() and bag_to(2)
 
 
-def follow_fish() -> bool:
-    return follow("鱼龙王", 1)
+def follow_fish(pet: str = "鱼龙王", bag: Optional[int] = 1) -> bool:
+    return follow(pet, bag)

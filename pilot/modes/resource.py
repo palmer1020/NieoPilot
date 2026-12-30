@@ -27,6 +27,7 @@ def slot(now: dt.datetime, maps: list):
 
 def run_resource(lp, max_s: float = 0.0) -> dict:
     """刷到 18 点、软停、到时长，或在线满 12 小时（之后打了没有掉落）。哪张图出问题，今天就不再去。"""
+    first = True
     maps, stop_at = resource_maps(), time.time() + max_s if max_s else None
     while maps:
         now = clock.beijing_now()
@@ -40,7 +41,8 @@ def run_resource(lp, max_s: float = 0.0) -> dict:
             break
         lp.say(f"资源图 {home}，刷到 {end:%H:%M}")
         t = time.time()
-        run_home(lp, home=home, max_s=left)
+        run_home(lp, home=home, max_s=left, prepare=first)
+        first = False
         lp.until = 0.0
         if lp.out_of_capsules:
             break
