@@ -6,7 +6,7 @@ from pilot.base.capture import CaptureError
 from pilot.run import wild
 
 
-@pytest.mark.parametrize("argv", [["look"], ["fight"], ["escape"], ["rare", "320"], ["nieo", "10"], ["ite"], ["spots", "43"]])
+@pytest.mark.parametrize("argv", [["look"], ["fight"], ["escape"], ["rare", "320"], ["nieo", "10"], ["spots", "43"]])
 def test_no_game_window(argv, monkeypatch, game):
     def grab():
         raise CaptureError("游戏窗口不在了")

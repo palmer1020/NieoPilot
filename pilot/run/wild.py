@@ -9,6 +9,7 @@
     python -m pilot.run.wild resource            刷资源，每两小时换一张图，到 18 点
     python -m pilot.run.wild spots 43 -n 20      找 43 图的刷新点：进出 20 次，记下毛球出现在哪，不打
 
+rare、nieo、ite、resource 开局都会刷新登录、核对背包、跟随；rare、nieo 加 --no-prepare 就跳过。
 加 --any-hour：不在 20 点也试伊特。加 --dry：该扔胶囊时改成逃跑。加 --escape：进战斗一律逃跑。加 --minutes 30：最多跑 30 分钟。
 """
 import argparse
@@ -46,7 +47,7 @@ def main(argv=None) -> None:
     p.add_argument("--dry", action="store_true")
     p.add_argument("--escape", action="store_true")
     p.add_argument("--any-hour", action="store_true", help="伊特不看钟点")
-    p.add_argument("--no-prepare", action="store_true", help="开局不开背包")
+    p.add_argument("--no-prepare", action="store_true", help="开局不刷新登录、不开背包，直接去主图")
     o = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
     if o.home is None and o.what in ("rare", "nieo", "spots"):

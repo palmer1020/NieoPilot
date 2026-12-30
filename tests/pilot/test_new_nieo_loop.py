@@ -480,3 +480,22 @@ def test_small_ring_uses_map_attr():
     x, y = spawn_scan.player_pos(a, {"宽": [18, 60]})
     assert abs(x - 312) < 1 and abs(y - 379.5) < 1
     assert spawn_scan.player_pos(a, {"宽": [18, 60], "排除": [[290, 390, 330, 420]]}) is None
+
+
+# --- 开局
+
+def test_mode_starts_with_one_login(w):
+    w.login_map = 102
+    w.now_due = ["元神"]
+    w.spawns = {(10, 3): "紫"}
+    run(w, prepare=True)
+    assert w.did.count(("刷新",)) == 1 and w.did[:2] == [("刷新",), ("计时",)]
+    assert not [d for d in w.did if d[0] == "恢复"]       # 恢复在刷新登录里一起做，不再开第二次背包
+    assert len(w.fights) == 1
+
+
+def test_start_leaves_a_fight_alone(w, monkeypatch):
+    w.battle = w.t - 10
+    monkeypatch.setattr(N, "own_color", lambda a: "橄榄")
+    run(w, prepare=True)
+    assert not w.did and not w.fights

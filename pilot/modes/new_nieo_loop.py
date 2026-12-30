@@ -318,6 +318,20 @@ class NewNieoLoop:
         return t - S.held_s if t and time.time() - t < 30 else self.now()
 
     # --- 恢复、刷新
+    def in_fight(self, may_restart: bool) -> bool:
+        """开局时人在战斗里就不动它，可能是用户在打。may_restart：窗口没了也行，反正要刷新登录。"""
+        try:
+            a = self.grab()
+        except CaptureError:
+            if may_restart:
+                return False
+            raise
+        # 标题页右下也是蓝的，要读得出头像颜色才算真在战斗里
+        if in_battle_panel(a) and (own_color(a) or enemy_color(a)):
+            self.say("开局时在战斗里，不动")
+            return True
+        return False
+
     def bag_recover(self, colors) -> bool:
         """开一次背包，恢复这些颜色的精灵，关背包。"""
         names = [n for n, c in WF.OURS.items() if c in colors]
@@ -333,18 +347,17 @@ class NewNieoLoop:
         self.pending_recover = [c for c in self.pending_recover if c not in colors]
 
     def full_restart(self, home) -> bool:
-        """刷新登录 → 恢复、首发、跟随 → 到点的元神、孵化 → 走回主图。"""
+        """刷新登录 → 核对背包一、恢复、首发、跟随 → 到点的元神、孵化 → 走回主图。"""
         try:
             self.grab()
         except CaptureError:
             pass                # 游戏窗口没了，只能重开
-        if instance() == "main":
-            timers = optional("timers")
-            if not login.reconnect(lead=LEAD, follow=FOLLOW, heal=TEAM, tries=3, after_follow=timers and timers.run_if_due):
-                return False
+        main = instance() == "main"
+        timers = optional("timers") if main else None
+        if not login.reconnect(lead=LEAD, follow=FOLLOW, heal=TEAM, tries=3, after_follow=timers and timers.run_if_due):
+            return False
+        if main:
             self._recovered(list(WF.OURS.values()))
-        elif not login.reconnect(lead=None, follow=None, tries=3):
-            return False        # 阵容是大号的，别的号只刷新登录
         self._reset_watch()
         self.stuck_why, self.frozen_walk = None, False
         ok = wild_travel.goto_home(home)
@@ -403,10 +416,7 @@ class _HomeRun:
     # --- 开局
     def start(self) -> bool:
         lp = self.lp
-        a = lp.grab()
-        # 标题页右下也是蓝的，要读得出头像颜色才算真在战斗里
-        if in_battle_panel(a) and (own_color(a) or enemy_color(a)):
-            lp.say("开局时在战斗里，不动")
+        if lp.in_fight(self.prepare):
             return False
         hide = W.hide_ids(self.home) if lp.rare_only else set()
         if lp.hide_pets:
@@ -414,16 +424,19 @@ class _HomeRun:
         if hide and lp.hide_pets:
             self.trouble = "藏起普通精灵后要重开游戏"
             return True
+        if self.prepare:
+            lp.mark_timers()
+            if lp.full_restart(self.home):
+                self.mid, self.t0 = self.home, lp.now()
+            else:
+                self.trouble = "开局没准备好"
+            return True
         if S.last_map() not in (self.home, self.side):
             wild_travel.goto_home(self.home)
             lp.new_reader()
         self.mid = S.last_map()
         if self.mid not in (self.home, self.side) or not lp.wait_back_on_map(8):
             self.trouble = "开局没到干净的主图"
-        elif self.prepare and lp.timers_due():
-            pass                # 马上要刷新，背包留到刷新后一起弄
-        elif self.prepare and instance() == "main" and bag.prep_pets(heal=TEAM, lead=LEAD):
-            lp._recovered(list(WF.OURS.values()))
         self.stay() if self.mid == self.home else self.go(self.home)
         return True
 
@@ -608,7 +621,7 @@ def run_home(lp: NewNieoLoop, n_battles=9999, home=10, rare=False, prepare=True,
     """守在 home 打，返回统计。
 
     rare           稀有模式
-    prepare        开局要不要开背包准备（刚准备过就不用）
+    prepare        开局刷新登录，核对背包一、恢复、首发、跟随；False 是刚准备过，直接去主图
     max_s          跑多久，0 是不限
     final_recover  False = 最后一场打完不恢复，留给调用方
     catch_n        抓到几只就结束，0 是不限
