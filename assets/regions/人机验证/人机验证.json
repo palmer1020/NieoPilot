@@ -1,7 +1,7 @@
 {
-    "key": "对话框.玩奖金",
+    "key": "对话框.人机验证",
     "category": "对话框",
-    "name": "玩奖金",
+    "name": "人机验证",
     "shape": "polygon",
     "points": [
         [

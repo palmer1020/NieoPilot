@@ -37,8 +37,8 @@ desktop.ini
 # Project specific - 不需要上传的文件
 debug_ocr/
 debug_ocr_enemy/
-pb_samples/
-pb_samples/未处理/
+human_verify_samples/
+hv_samples/未处理/
 baseline_data/*.pkl
 _restore_backup/
 assets/templates/
