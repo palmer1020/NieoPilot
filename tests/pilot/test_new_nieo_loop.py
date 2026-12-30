@@ -44,7 +44,7 @@ class World:
         self.goto = None            # (到达时刻, 要进战斗的点)
         self.clicks, self.did, self.maps, self.fights = [], [], [], []
         self.box = None             # (种类, 点哪)
-        self.hold_at = None         # 到这个时刻弹玩奖金，本人 1000 秒后才点掉
+        self.hold_at = None
         self.held = False
         self.outcomes = []
         self.now_due = []
@@ -338,7 +338,7 @@ def test_goto_home_continues_mid_route(w):
     assert w.did == [("传送", 10)] and w.map == 11
 
 
-# --- 停、卡住、玩奖金
+# --- 停、卡住
 
 def test_stop_file_stops_at_once(w):
     lp = loop(w)
@@ -362,7 +362,6 @@ def test_soft_stop_while_waiting(w):
 
 
 def test_play_bonus_waits_for_person(w):
-    """弹出玩奖金：等本人处理的时间不算进任何超时，不刷新，处理完接着打。"""
     w.spawns = {(10, 3): "紫"}
     w.hold_at = w.t + 6
     run(w)

@@ -110,7 +110,7 @@ def walk_neutral(lp, mid, budget=8.0, abort=None) -> bool:
 
     def spotted():
         nonlocal found
-        a = lp.grab()       # 不管看不看刷新都截一帧，玩奖金框开着时就不会点下去
+        a = lp.grab()
         found = found or (abort(a) if abort else None)
         return bool(found) or in_battle_panel(a)
 

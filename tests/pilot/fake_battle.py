@@ -38,7 +38,7 @@ class FakeBattle:
         self.over = False
         self.did = []                   # 实际发生的事
         self.eat_clicks = 0             # 吞掉接下来几下点击
-        self.hold = None                # 到这时本人处理了 1000 秒
+        self.hold = None
         self.thrown = self.hits = 0
         self.on_turn = lambda: None
         monkeypatch.setattr("time.time", lambda: self.t)
