@@ -66,11 +66,16 @@ def world(monkeypatch, tmp_path):
 
 
 @pytest.mark.parametrize("now, want", [
-    (at(5, 10), "双塔"), (at(5, 20), "尼奥"), (at(6, 0), "双塔"),
-    (at(1, 5), "双塔"), (at(1, 6), "埃尔特"), (at(1, 21), "尼奥"), (at(2, 5), "埃尔特"), (at(2, 6), "双塔"),
+    (at(5, 10), "双塔"), (at(5, 20), "伊特"), (at(5, 21), "尼奥"), (at(6, 0), "双塔"),
+    (at(1, 5), "双塔"), (at(1, 6), "埃尔特"), (at(1, 21), "尼奥"), (at(2, 5), "埃尔特"), (at(2, 6), "资源图"), (at(2, 18), "双塔"), (at(3, 6), "双塔"),
 ])
 def test_what_to_run(world, now, want):
     assert S.desired(now) == want
+
+
+def test_ite_finished_early_goes_to_nieo(world):
+    """伊特提前退出，剩下的时间跑尼奥。"""
+    assert S.desired(at(5, 20), done=("伊特",)) == "尼奥"
 
 
 def test_wusuo_while_income(world, monkeypatch):
@@ -149,7 +154,7 @@ def test_switch_waits_for_soft_stop(world):
     s = S.Scheduler()
     s.tick()
     s.child.proc.lives = 4
-    world.now = at(5, 20)
+    world.now = at(5, 21)
     s.tick()
     assert [r.split(" ", 1)[1] for r in world.runs] == ["rare 320", "nieo 10"]
     assert not (world.root / "SOFT").exists()
@@ -167,7 +172,7 @@ def test_falls_back_to_tower_until_next_slot(world):
     assert s.child.name == "双塔"
     world.now = at(6, 9)
     s.tick()
-    world.now = at(6, 20)
+    world.now = at(6, 21)
     s.child.proc.lives = 2
     s.tick()
     assert s.child.name == "尼奥"
