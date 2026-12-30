@@ -65,7 +65,8 @@ def test_exp_run_checks_hours_before_logging_in(monkeypatch):
 
 @pytest.mark.parametrize("colors, back, took", [
     (["橄榄", "红", "黄", "粉", "绿", "亮蓝"], [5], [475]), (["橄榄", "红", "黄", "粉", "亮蓝", None], [], [475]),
-    (["橄榄", "红", "黄", "粉", "亮紫", "亮蓝"], [], None)])
+    (["橄榄", "红", "黄", "粉", "亮紫", "亮蓝"], [], None),
+    (["橄榄", "粉", "粉", "红", "黄", "亮蓝"], [], None)])         # 两只同色，分不清，不动
 def test_refill_bag1_only_swaps_what_is_wrong(log, monkeypatch, colors, back, took):
     did, taken = [], []
     monkeypatch.setitem(vars(shared), "slot_colors", lambda: colors)

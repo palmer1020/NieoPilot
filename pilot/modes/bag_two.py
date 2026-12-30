@@ -106,13 +106,21 @@ def reset_bag2() -> bool:
 
 
 def refill_bag1() -> bool:
-    """背包一开着，把缺的那只从精英仓库补回来，不清空。没有空格时，先把不属于背包一的放回仓库。"""
+    """把背包一缺的那只从精英仓库补回来，不清空。没有空格时，先把不属于背包一的放回仓库。
+
+    有两只同色时分不清哪只是自己的，不动，返回 False。取完背包留着开。
+    """
+    if not (D.open_bag() and D.bag_to(1)):
+        return False
     colors = D.slot_colors()
+    if any(c and colors.count(c) > 1 for c in colors):
+        D.say(f"背包一有同色的 {colors}，分不清，不动")
+        return False
     ours = [PET_COLORS[p] for p in TEAM1]
     missing = [p for p, c in zip(TEAM1, ours) if c not in colors]
     if not missing:
         return False
-    extra = [k for k, c in enumerate(colors, 1) if c and (c not in ours or c in colors[:k - 1])]
+    extra = [k for k, c in enumerate(colors, 1) if c and c not in ours]
     room = colors.count(None)
     for slot in reversed(extra):
         if room >= len(missing):
