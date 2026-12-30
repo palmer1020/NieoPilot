@@ -13,9 +13,11 @@
 """
 import argparse
 import logging
+import sys
 import time
 
 from pilot.act import screen
+from pilot.base.capture import CaptureError
 from pilot.battle import wild_fight as WF
 from pilot.modes.find_spots import find_spots
 from pilot.modes.ite import run_ite
@@ -47,6 +49,15 @@ def main(argv=None) -> None:
     p.add_argument("--no-prepare", action="store_true", help="开局不开背包")
     o = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
+    if o.home is None and o.what in ("rare", "nieo", "spots"):
+        p.error("要写主图号")
+    try:
+        run(o)
+    except CaptureError as e:
+        sys.exit(f"{e}。先开好游戏并登录，窗口不要最小化。")
+
+
+def run(o) -> None:
     if o.what == "look":
         look()
     elif o.what == "fight":
@@ -64,8 +75,6 @@ def main(argv=None) -> None:
         else:
             run_resource(lp, o.minutes * 60)
     else:
-        if o.home is None:
-            p.error("要写主图号")
         lp = NewNieoLoop()
         lp.dry, lp.escape_only = o.dry, o.escape
         if o.what == "spots":
