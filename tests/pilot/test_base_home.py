@@ -205,7 +205,7 @@ def test_start_not_seen_is_not_recorded(ui, beads):
 
 def test_no_beads_absorbs_only_once(ui, monkeypatch):
     calls = []
-    monkeypatch.setattr(B, "_to_nono_ring", lambda: True)
+    monkeypatch.setattr(B, "to_nono_ring", lambda: True)
     monkeypatch.setattr(B, "_ring_first_page", lambda: True)
     monkeypatch.setattr(B, "ys_B", lambda a: True)
     monkeypatch.setattr(B, "_ys_pick", lambda a: "empty")
@@ -215,7 +215,7 @@ def test_no_beads_absorbs_only_once(ui, monkeypatch):
 
 
 def test_week_tail_does_not_pick(ui, monkeypatch):
-    monkeypatch.setattr(B, "_to_nono_ring", lambda: True)
+    monkeypatch.setattr(B, "to_nono_ring", lambda: True)
     monkeypatch.setattr(B, "_ring_first_page", lambda: True)
     monkeypatch.setattr(B, "ys_B", lambda a: True)
     monkeypatch.setattr(B, "_ys_close", lambda xy: True)

@@ -21,7 +21,7 @@ class Storage:
         for name, f in {
             "say": lambda *a: None, "save": lambda *a, **k: None, "grab": lambda: BLANK, "click": self.click,
             "ck": self.ck, "wait": lambda f, to=0: BLANK if f(BLANK) else None,
-            "dialog_kind": lambda a: self.box, "storage_open": lambda a=None: True, "ensure_bag": lambda n: True,
+            "dialog_kind": lambda a: self.box, "storage_open": lambda a=None: True, "open_bag": lambda: True,
             "close_storage": lambda: True, "sto_first_page": self.first, "mode_start": lambda: True,
         }.items():
             monkeypatch.setitem(vars(shared), name, f)

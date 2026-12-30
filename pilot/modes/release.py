@@ -158,10 +158,10 @@ def goto_page(page: int) -> bool:
 
 
 def open_storage() -> bool:
-    """开背包 → 精灵仓库。背包留着开。"""
+    """开背包 → 精灵仓库。背包留着开，不切背包：取出来的精灵进现在这个背包。"""
     if D.storage_open():
         return True
-    if not D.ensure_bag(1):
+    if not D.open_bag():
         D.save("rel_no_bag")
         return False
     time.sleep(0.5)

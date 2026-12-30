@@ -60,10 +60,10 @@ def take_team(team) -> bool:
     return D.close_storage() and ok
 
 
-def take_pets(ids, n: int, cat: str = "全部精灵", max_pages: int = release.MAX_PAGES) -> int:
-    """从普通仓库取 n 只序号在 ids 里的进背包（背包要有空位），返回取了几只。取完关仓库，背包留着开。
+def take_pets(ids, n: int, cat: str = "全部精灵", check=None, max_pages: int = release.MAX_PAGES) -> int:
+    """从普通仓库取 n 只序号在 ids 里的进现在这个背包（要有空位），返回取了几只。取完关仓库，背包留着开。
 
-    先按颜色挑格子再点开读序号。同一页从后往前取，前面的格子不会挪位。
+    先按颜色挑格子再点开读序号。同一页从后往前取，前面的格子不会挪位。check()：选中以后额外的核对，返回 False 就跳过这只。
     """
     colors, got = {PET_COLORS.get(i) for i in ids}, 0
     if not release.open_cat(cat):
@@ -74,7 +74,7 @@ def take_pets(ids, n: int, cat: str = "全部精灵", max_pages: int = release.M
         if not cols:
             break
         for k in [k for k in range(27, -1, -1) if cols[k] in colors]:
-            if got < n and release.cell_id(k) in ids:
+            if got < n and release.cell_id(k) in ids and (check is None or check()):
                 if not _take(ids, k):
                     D.close_storage()
                     return got
