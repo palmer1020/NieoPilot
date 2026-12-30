@@ -5,15 +5,18 @@ from pilot.act.bag import SLOT_ICON, slot_colors
 from pilot.act.screen import ck, click, grab, save, say, wait
 from pilot.base.stop import check_stop
 from pilot.see.dialogs import ONE_OK, dlg
-from pilot.see.probes import match
+from pilot.see.probes import near, px
 
-TITLE = ("sto_title2.png", 160, 85, 10)     # 「数量」两个字；切到精英页时上面的页签会变色，不能拿来认
+# 面板上几处没有字和图案的底色：上沿左右、下沿左右、信息栏的深蓝。切页签、弹提示框都盖不到
+PANEL = {(300, 90): (34, 151, 231), (900, 90): (34, 151, 230), (200, 600): (16, 131, 221),
+         (1000, 600): (16, 131, 221), (1100, 560): (10, 58, 108), (890, 470): (10, 58, 108)}
 CLOSE, PREV = (1080, 107), (528, 510)
 PAGE_BOX = (555, 498, 640, 524)             # 页码
 
 
 def storage_open(a=None) -> bool:
-    return match(grab() if a is None else a, *TITLE)
+    a = grab() if a is None else a
+    return all(near(px(a, xy, 3), color, 30) for xy, color in PANEL.items())
 
 
 def close_storage() -> bool:

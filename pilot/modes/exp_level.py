@@ -27,6 +27,7 @@ from pilot.base.store import read_json, write_json
 from pilot.modes import bag_two, lanlan, release
 from pilot.modes import fusion_level as alloc
 from pilot.modes import shared as D
+from pilot.modes.box_items import tesseract_path
 from pilot.modes.engage import Got
 from pilot.modes.weekly import npc_open
 from pilot.see.battle_view import countdown, dead_panel, in_battle_panel, own_dead
@@ -157,6 +158,9 @@ def pick() -> list:
             add(int(pid))
     if not any(left.values()):
         return out
+    if tesseract_path() is None:
+        D.say("没装 tesseract，仓库里的序号和等级读不出，没法挑")
+        return []
     if not release.open_cat("全部精灵"):
         return []
     for _ in range(release.MAX_PAGES):
@@ -170,7 +174,10 @@ def pick() -> list:
         if not cols or None in cols or not any(left.values()) or not release.page_click(release.XY["下一页"]):
             break
     D.close_storage()
-    return [] if any(left.values()) else out
+    if any(left.values()):
+        D.say(f"看完仓库还差：没先手的 {left[False]} 只，有先手的 {left[True]} 只")
+        return []
+    return out
 
 
 def _collect_if_low(pid: int, new: bool) -> bool:
@@ -236,14 +243,15 @@ def _swap(keep: list) -> bool:
 
 def prep(go: bool) -> bool:
     if not go:
-        D.say("挑到：", pick() or "不够一只没先手、两只有先手", "。真要放进背包喂经验就加 --go")
-        return True
+        pets = pick()
+        if pets:
+            D.say("挑到：", pets, "。真要放进背包喂经验就加 --go")
+        return bool(pets)
     if not _swap(TEAM_IDS):
         D.say("背包里没配齐带队三只")
         return False
     pets, old = pick(), load_state()["pets"]
     if not pets:
-        D.say("仓库里挑不出一只没先手、两只有先手的")
         return False
     for p in pets:
         if not bag_two.take_pets({p["id"]}, 1, check=lambda p=p: _collect_if_low(p["id"], str(p["id"]) not in old)):

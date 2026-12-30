@@ -11,6 +11,7 @@ def quiet(monkeypatch, tmp_path):
     for name in ("say", "save", "click", "clear_dialogs", "open_bag", "close_bag", "ensure_bag", "close_storage", "set_first", "follow_fish"):
         monkeypatch.setitem(vars(shared), name, lambda *a, **k: True)
     monkeypatch.setattr(X, "_state_file", lambda: str(tmp_path / "exp.json"))
+    monkeypatch.setattr(X, "tesseract_path", lambda: "tesseract")
     monkeypatch.setattr(X, "check_stop", lambda where="": None)
 
 
@@ -100,9 +101,17 @@ def test_swap_touches_only_the_difference(monkeypatch):
 
 
 def test_default_only_looks(monkeypatch):
-    monkeypatch.setattr(X, "pick", lambda: [])
     monkeypatch.setattr(X, "_swap", lambda keep: pytest.fail("只看的时候动了背包"))
+    monkeypatch.setattr(X, "pick", lambda: [{"id": 4}])
     assert X.prep(False)
+    monkeypatch.setattr(X, "pick", lambda: [])
+    assert not X.prep(False)
+
+
+def test_pick_says_when_numbers_cannot_be_read(monkeypatch):
+    monkeypatch.setattr(X, "tesseract_path", lambda: None)
+    monkeypatch.setattr(X.release, "open_cat", lambda cat: pytest.fail("读不了数字还去开仓库"))
+    assert X.pick() == []
 
 
 def test_collect_only_once(monkeypatch):
