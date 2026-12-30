@@ -41,6 +41,16 @@
 - 进图判断先 `log = reader()` 再点击，之后 `log.wait_map(图号, 秒数)`。
 - 小图放 `data/templates/`。缺图时 `match` 当作没出现，并提醒一次。
 
+## 操作界面
+
+`python -m pilot.run.panel`。选号、点按钮开模式、看日志、停。按钮写在 `data/panel.json`，加按钮不用改代码。
+一个号同时只开一件事；关掉界面，正在跑的模式不会停。
+
+## 收 QQ 群里的兑换码
+
+在 QQ 里把群聊单独开成一个窗口，群名写进 `pilot/local.json` 的 `"qq_group"`，再跑 `python -m pilot.modes.qq_reader`。
+加 `watch` 就每分钟看一次聊天。只读，不发消息。收到的码用 `python -m pilot.modes.cdk run` 兑换。
+
 ## 普通 PetSWF
 
 游戏资源的日常状态。换新电脑、游戏更新后，关掉游戏跑一次 `python -m pilot.run.pet_swf apply`，几分钟跑完再开游戏。

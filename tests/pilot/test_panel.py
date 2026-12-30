@@ -1,0 +1,86 @@
+import os
+
+import pytest
+
+from pilot.base import process, stop
+from pilot.base.store import write_json
+from pilot.run import panel
+
+
+class Started:
+    def __init__(self, pid):
+        self.pid, self.started = pid, float(pid)
+
+
+@pytest.fixture
+def world(tmp_path, monkeypatch):
+    """alive 里的进程号算在跑；开了什么记在 opened。"""
+    class World:
+        alive, opened, killed = {}, [], []
+
+    w = World()
+    w.alive, w.opened, w.killed, w.root = {}, [], [], tmp_path
+
+    def start(argv, inst, path):
+        w.opened.append((argv, inst))
+        pid = 100 + len(w.opened)
+        w.alive[pid] = float(pid)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("在跑")
+        return Started(pid)
+
+    monkeypatch.setattr(stop, "ROOT", str(tmp_path))
+    monkeypatch.setattr(panel, "LOGS", str(tmp_path / "logs"))
+    monkeypatch.setattr(process, "started_at", w.alive.get)
+    monkeypatch.setattr(process, "start", start)
+    monkeypatch.setattr(process.Proc, "kill", lambda p: (w.killed.append(p.pid), w.alive.pop(p.pid)))
+    return w
+
+
+def button(name):
+    return next(b for b in panel.buttons("main") if b["名"] == name)
+
+
+def test_one_thing_at_a_time(world):
+    assert "开始" in panel.start("main", button("双塔"))
+    assert panel.busy("main") == "双塔" and panel.log_tail("main") == "在跑"
+    assert "先停下" in panel.start("main", button("日常"))
+    assert panel.busy("alt") == ""
+    assert len(world.opened) == 1
+
+
+def test_stop_then_start_again(world):
+    panel.start("main", button("双塔"))
+    panel.stop("main", soft=True)
+    assert os.path.exists(stop.soft_stop_file("main"))
+    panel.tidy("main")
+    assert os.path.exists(stop.soft_stop_file("main"))      # 还没停好，不能收走
+    world.alive.clear()
+    panel.tidy("main")
+    assert not os.path.exists(stop.soft_stop_file("main"))
+    assert "开始" in panel.start("main", button("日常"))
+
+
+def test_other_peoples_stop_file_is_kept(world):
+    with open(stop.stop_file("main"), "w", encoding="utf-8") as f:
+        f.write("用户")
+    assert "不是界面建的" in panel.start("main", button("双塔"))
+    panel.tidy("main")
+    assert os.path.exists(stop.stop_file("main")) and not world.opened
+
+
+def test_stop_ends_the_guard_too(world):
+    """守护不结束的话，停下的模式马上又被拉起来。"""
+    for pid, name in ((7, "guard.lock"), (8, "day_scheduler.lock"), (9, "day_scheduler.json")):
+        world.alive[pid] = float(pid)
+        write_json(os.path.join(panel.LOGS, name), {"pid": pid, "started": float(pid)})
+    assert panel.busy("main") == "全天自动"
+    panel.stop("main", soft=False)
+    assert world.killed == [7, 8]
+    assert panel.busy("main") == "排程开的模式"      # 模式自己看到停止文件再退
+    assert os.path.exists(stop.stop_file("main"))
+
+
+def test_main_only_buttons():
+    assert "全天自动" not in [b["名"] for b in panel.buttons("alt")]
