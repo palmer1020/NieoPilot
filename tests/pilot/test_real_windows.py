@@ -24,7 +24,7 @@ def blue_window():
     root.update()
     w = GameWindow()
     w.hwnd = int(root.wm_frame(), 16)
-    w.redraw = root.update
+    w.redraw, w.root = root.update, root
     yield w
     root.destroy()
 
@@ -58,6 +58,21 @@ def test_minimized_window_is_still_found_and_captured(blue_window, monkeypatch):
     capture.close()
     assert not win32gui.IsIconic(blue_window.hwnd)
     assert tuple(a[350, 600]) == (0x2F, 0xA7, 0xEE)
+
+
+def test_panel_opens(blue_window):
+    import tkinter
+
+    from pilot.run import panel
+
+    top = tkinter.Toplevel(blue_window.root)
+    p = panel.Panel(top)
+    p.inst.set("alt")
+    p.rebuild()
+    blue_window.root.update()
+    assert "小号" in top.title() or "大号" in top.title()
+    assert len(p.grid.winfo_children()) == len(panel.buttons("alt"))
+    top.destroy()
 
 
 def test_monitors():

@@ -1,0 +1,21 @@
+{
+ "说明": "操作界面上的按钮。加按钮只改这里：名字和 python -m 后面的命令。号写了就只有那几个号能点。",
+ "按钮": [
+  {"名": "全天自动", "命令": ["pilot.run.guard"], "号": ["main"]},
+  {"名": "日常", "命令": ["pilot.modes.dailies"]},
+  {"名": "周本", "命令": ["pilot.modes.weekly", "weekly"]},
+  {"名": "双塔", "命令": ["pilot.run.wild", "rare", "320"]},
+  {"名": "尼奥", "命令": ["pilot.run.wild", "nieo", "10"]},
+  {"名": "乌索", "命令": ["pilot.run.wild", "rare", "327"]},
+  {"名": "埃尔特", "命令": ["pilot.run.wild", "rare", "404"]},
+  {"名": "伊特", "命令": ["pilot.run.wild", "ite"]},
+  {"名": "资源图", "命令": ["pilot.run.wild", "resource"]},
+  {"名": "尼奥统计", "命令": ["pilot.modes.nieo_stats"]},
+  {"名": "大师杯", "命令": ["pilot.modes.master_cup", "week"]},
+  {"名": "元神和孵化", "命令": ["pilot.modes.timers", "run"], "号": ["main"]},
+  {"名": "领兑换码", "命令": ["pilot.modes.cdk", "run"]},
+  {"名": "收群里的码", "命令": ["pilot.modes.qq_reader"]},
+  {"名": "看一眼画面", "命令": ["pilot.run.wild", "look"]},
+  {"名": "检查 PetSWF", "命令": ["pilot.run.pet_swf", "check"]}
+ ]
+}
