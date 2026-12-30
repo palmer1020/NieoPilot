@@ -151,7 +151,8 @@ def test_check_bags_in_one_opening(game):
     assert game.clicks.count(point("精灵背包.身边跟随")) == 1
 
 
-def test_wrong_bag_one_is_reported_not_emptied(game):
+def test_wrong_bag_one_is_reported_not_emptied(game, monkeypatch):
+    monkeypatch.setattr(bag, "refill_bag1", None)
     fake = FakeBag(game)
     fake.pets[1][4] = "绿"               # 六种颜色都不同，但该隐不在
     assert not bag.check_bags(heal=["斯特尔"], repair=lambda: pytest.fail("背包一不许自动换"))
