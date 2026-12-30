@@ -3,7 +3,10 @@
 命令行：python -m pilot.modes.exp_level bag        读背包，看阵容对不对、每只还差多少经验
        python -m pilot.modes.exp_level look       只看：去荣誉大厅打开病态的对话框截图，不打
        python -m pilot.modes.exp_level onehp      闪光波克尔去打皮皮，剩 1 滴血
+       python -m pilot.modes.exp_level prep [--go] 挑一只没先手、两只有先手的，收进精英收藏、放进背包、喂经验
        python -m pilot.modes.exp_level run [场数]  打，默认打满这周的 100 场
+       python -m pilot.modes.exp_level restore    要练的放回仓库；大号把背包一的 6 只取回来
+prep 不写 --go 只挑出来看。经验喂出去收不回来：先升 1 级看经验曲线对不对，再升到学会先手。
 退出码：0 = 这周打满了，或者有一只练满了；1 = 没打成；2 = 命令写错。
 
 打法是用户定的（data/exp_level.json）：
@@ -21,11 +24,13 @@ from pilot.base.clock import beijing_now, nier_day
 from pilot.base.config import DATA_DIR, ROOT
 from pilot.base.stop import Stopped, check_stop, instance, soft_stop_requested
 from pilot.base.store import read_json, write_json
-from pilot.modes import lanlan
+from pilot.modes import bag_two, lanlan, release
+from pilot.modes import fusion_level as alloc
 from pilot.modes import shared as D
 from pilot.modes.engage import Got
 from pilot.modes.weekly import npc_open
 from pilot.see.battle_view import countdown, dead_panel, in_battle_panel, own_dead
+from pilot.see.colors import PET_COLORS
 from pilot.see.pet_panel import read_number
 
 with open(os.path.join(DATA_DIR, "exp_level.json"), encoding="utf-8") as _f:
@@ -35,7 +40,8 @@ with open(os.path.join(DATA_DIR, "pet_priority.json"), encoding="utf-8") as _f:
 
 GIMI, CAIN, BOKE = (p["颜色"] for p in DATA["带队"].values())
 TEAM = {p["颜色"]: p["技能"] for p in DATA["带队"].values()}
-PIPI = DATA["皮皮"]
+TEAM_IDS = [p["序号"] for p in DATA["带队"].values()]
+PIPI, PICK = DATA["皮皮"], DATA["挑精灵"]
 INFO_BOX = (620, 140, 980, 520)
 FIGHT_MIN = 25          # 打皮皮加一场，最多这么多分钟；离 18 点不到这么久就不开
 FAIL_MAX = 5
@@ -123,6 +129,149 @@ def wrong(rows: list) -> str:
 def heal(rows: list) -> bool:
     """恢复波克尔以外的。波克尔要留着 1 滴血。"""
     return D.open_bag() and all([D.recover_slot(r["slot"]) for r in rows if r["color"] != BOKE])
+
+
+# ---------- 挑精灵、喂经验 ----------
+
+def storage_lv():
+    """仓库里选中的这只几级。"""
+    return D.read_digits(D.grab(), tuple(PICK["仓库等级区"]))
+
+
+def pick() -> list:
+    """从仓库挑：一只没先手的、两只有先手的，没满级，和带队三只、彼此都不同色。只看不拿。
+
+    上次没练完的先用，不够再从第一页往后找。返回 [{"id", "color", "先手": 几级学会或 None}]。
+    """
+    out, left = [], {False: 1, True: 2}
+    skip = {*PICK["不练"], *release.KEEP}
+
+    def add(pid) -> None:
+        color, has = PET_COLORS.get(pid), PRIORITY.get(pid)
+        if color and pid not in skip and color not in {*TEAM, *(p["color"] for p in out)} and left[has is not None]:
+            left[has is not None] -= 1
+            out.append({"id": pid, "color": color, "先手": has})
+
+    for pid, p in load_state()["pets"].items():
+        if p["lv"] and p["lv"] < 100:
+            add(int(pid))
+    if not any(left.values()):
+        return out
+    if not release.open_cat("全部精灵"):
+        return []
+    for _ in range(release.MAX_PAGES):
+        cols = release.stable_colors()
+        for k, color in enumerate(cols or []):
+            check_stop("挑要练的精灵")
+            if color and any(left.values()) and color not in {*TEAM, *(p["color"] for p in out)}:
+                pid = release.cell_id(k)
+                if pid and (storage_lv() or 100) < 100:
+                    add(pid)
+        if not cols or None in cols or not any(left.values()) or not release.page_click(release.XY["下一页"]):
+            break
+    D.close_storage()
+    return [] if any(left.values()) else out
+
+
+def _collect_if_low(pid: int, new: bool) -> bool:
+    """取之前的核对：没满级。第一次练的收进精英收藏，再点一下会变成取消，所以只对没练过的点。"""
+    if (storage_lv() or 100) >= 100:
+        return False
+    if new:
+        D.click(*PICK["精英收藏"])
+        D.clear_dialogs(quiet=0.8, first_to=2)
+        return release.read_twice(release.read_id) == pid
+    return True
+
+
+def raise_pet(row: dict) -> bool:
+    """喂到学会先手。先升 1 级，看需要的经验和算的一不一样；不一样就是别的经验曲线，不再喂。"""
+    slot, lv, need = row["slot"], row["lv"], row["need"]
+    give = -(-need // 10) * 10
+    first = 0 if PRIORITY.get(row["id"]) == lv + 1 else None
+    if not (alloc.open_alloc() and alloc.feed_slot(slot, give, row["id"], first) and alloc.close_alloc()):
+        return False
+    now = _row(slot)
+    have = exp_now(lv, need) + give
+    if now is None or now["lv"] != lv + 1 or abs(now["need"] - (total_exp(lv + 2) - have)) > 2:
+        D.save("exp_curve")
+        D.say(f"{row['id']} 升 1 级后是 {now}，和算的经验曲线不一样，不再喂")
+        return False
+    learn = PRIORITY.get(now["id"]) or 0
+    # 学会先手的那一级单独喂：弹技能替换时换掉第 1 格，先手就在第 1 格了；前面几级学的技能不要
+    for target, replace in ((learn - 1, None), (learn, 0)):
+        give = -(-(total_exp(target) + 2 - have) // 10) * 10 if target > 0 else 0
+        if give > 0 and now["lv"] < target:
+            if not (alloc.open_alloc() and alloc.feed_slot(slot, give, now["id"], replace) and alloc.close_alloc()):
+                return False
+            have += give
+            now = _row(slot)
+            if now is None or now["lv"] < target:
+                D.say(f"第 {slot} 格喂完是 {now}，要 {target} 级")
+                return False
+    return True
+
+
+def _row(slot: int):
+    """这一格的数字，没认全返回 None。"""
+    row = next((r for r in read_bag() if r["slot"] == slot), None)
+    D.close_bag()
+    return row if row and None not in (row["id"], row["lv"], row["need"]) else None
+
+
+def _swap(keep: list) -> bool:
+    """背包一里不在 keep 的放回仓库，缺的从精英仓库取。已经在的不动，所以不用清空背包一。"""
+    if not (D.open_bag() and D.ensure_bag(1)):
+        return False
+    rows = read_bag()
+    if not rows or any(r["id"] is None for r in rows):
+        D.say(f"背包一没读全，不动：{rows}")
+        return False
+    for r in reversed(rows):
+        if r["id"] not in keep and not bag_two.put_back(r["slot"]):
+            return False
+    missing = [p for p in keep if p not in [r["id"] for r in rows]]
+    return not missing or D.take_team(missing)
+
+
+def prep(go: bool) -> bool:
+    if not go:
+        D.say("挑到：", pick() or "不够一只没先手、两只有先手", "。真要放进背包喂经验就加 --go")
+        return True
+    if not _swap(TEAM_IDS):
+        D.say("背包里没配齐带队三只")
+        return False
+    pets, old = pick(), load_state()["pets"]
+    if not pets:
+        D.say("仓库里挑不出一只没先手、两只有先手的")
+        return False
+    for p in pets:
+        if not bag_two.take_pets({p["id"]}, 1, check=lambda p=p: _collect_if_low(p["id"], str(p["id"]) not in old)):
+            D.say(f"{p['id']} 没取出来")
+            return False
+    rows = read_bag()
+    D.close_bag()
+    new = [r for r in rows if r["id"] not in TEAM_IDS]
+    if sorted(r["id"] or 0 for r in new) != sorted(p["id"] for p in pets) or any(None in (r["lv"], r["need"]) for r in new):
+        D.save("exp_prep_bag")
+        D.say(f"背包和挑的不一样：{rows}")
+        return False
+    for r in new:
+        if str(r["id"]) not in old and not raise_pet(r):
+            return False
+    rows = read_bag()
+    D.close_bag()
+    record(load_state(), rows, rows, False)
+    D.say(wrong(rows) or "配好了。开打前看一眼：要练的三只，第 1 格有先手的要是先手，没先手的要是能打伤害的")
+    return not wrong(rows)
+
+
+def restore() -> bool:
+    """要练的放回仓库；大号把背包一恢复成平常那 6 只，斯特尔首发，鱼龙王跟随。"""
+    if instance() != "main":
+        return _swap(TEAM_IDS) and D.close_bag()
+    six = DATA["大号背包一"]
+    return _swap(six) and D.open_bag() and D.set_first(PET_COLORS[six[0]]) and D.follow_fish()
 
 
 # ---------- 打 ----------
@@ -355,9 +504,11 @@ def run(limit: int = 0) -> int:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
+    go = "--go" in argv
+    argv = [x for x in argv if x != "--go"]
     cmd = argv[0] if argv else ""
     limit = argv[1] if len(argv) > 1 else "0"
-    if cmd not in ("bag", "look", "onehp", "run") or not limit.isdigit():
+    if cmd not in ("bag", "look", "onehp", "prep", "run", "restore") or not limit.isdigit():
         print(__doc__)
         return 2
     try:
@@ -371,6 +522,8 @@ def main(argv=None) -> int:
             ok = open_boss()
             D.say("截图：", D.save("exp_look"))
             return 0 if ok else 1
+        if cmd in ("prep", "restore"):
+            return 0 if (prep(go) if cmd == "prep" else restore()) else 1
         if cmd == "onehp":
             return 0 if make_one_hp() else 1
         return run(int(limit))
