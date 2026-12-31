@@ -10,7 +10,7 @@ import numpy as np
 
 from pilot.act import screen
 from pilot.act.screen import Timer, click, grab, reader, save, say
-from pilot.base.config import DATA_DIR
+from pilot.base.config import MAPS_DIR
 from pilot.base.stop import check_stop
 from pilot.see.probes import mean_rgb
 
@@ -143,7 +143,7 @@ def wusuo_326_to_327() -> bool:
 
     石像会落到真鼠标停着的地方，所以每次拖之前先把真鼠标放到终点。
     """
-    with open(os.path.join(DATA_DIR, "maps", "new_map.json"), encoding="utf-8") as f:
+    with open(os.path.join(MAPS_DIR, "new_map.json"), encoding="utf-8") as f:
         spec = json.load(f)["互动前置"]["326→327"]
     for _ in range(2):
         wait_idle()

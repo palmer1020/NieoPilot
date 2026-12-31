@@ -5,7 +5,7 @@ import os
 
 from pilot.base import config
 
-PATH = os.path.join(config.DATA_DIR, "maps", "wild_modes.json")
+PATH = os.path.join(config.MAPS_DIR, "wild_modes.json")
 
 
 @functools.lru_cache(maxsize=None)
