@@ -154,3 +154,11 @@ def test_back_online_only_when_kicked(game, monkeypatch):
     game.log.feed("resource/login/Login.swf")
     assert login.kicked()
     assert login.back_online(lead=None) and did == [{"lead": None}]
+
+
+def test_switch_on_colours():
+    """2026-12-31 实测：屏蔽开 254,69,0；静音开 168,36,0；关着是 254,204,2 和 250,225,13。"""
+    import numpy as np
+
+    for colour, on in (((254, 69, 0), True), ((168, 36, 0), True), ((254, 204, 2), False), ((250, 225, 13), False)):
+        assert login._switch_on(np.array([[colour]], dtype=np.uint8), (0, 0)) is on
