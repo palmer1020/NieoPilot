@@ -65,6 +65,8 @@ def test_hide_pets(res, tmp_path, monkeypatch):
     assert hide("main", {10})
     s.apply()                                       # 重新换一遍也不会留下两份
     assert hide("main", set()) and snapshot(res) == before
+    monkeypatch.setattr(P.config, "resource_dir", lambda: str(res))     # 开模式时不给位置，用本机的
+    assert P.hide_pets({10}, logs=logs) and P.hide_pets(set(), logs=logs)
 
 
 def test_apply_check_restore(res):
