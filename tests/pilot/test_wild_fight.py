@@ -1,6 +1,7 @@
 """对战：假战斗从进场打到回地图。"""
 import datetime as dt
 
+import numpy as np
 import pytest
 
 from pilot.battle import rules
@@ -284,3 +285,29 @@ def test_dar_capsules_empty(start):
 
 def test_low_two_button_box_is_confirmed():
     assert WF.ESCAPE_CLICK["two_low"] == (498, 476) and WF.ESCAPE_CLICK["two"] == (517, 437)
+
+
+def test_capsule_panel_is_not_switch_panel():
+    """第二排第一格有超能胶囊时，捕捉面板不能认成切换面板，不然阵亡后换不了人。"""
+    a = np.zeros((700, 1200, 3), np.uint8)
+    a[665:685, 405:425] = (216, 216, 220)
+    assert V.switch_panel_open(a)               # 只有「出战」按钮
+    for x, y in V.SLOTS[:5]:
+        a[y - 12:y + 12, x - 12:x + 12] = (190, 190, 195)
+    assert V.capsule_panel_open(a) and not V.switch_panel_open(a)
+
+
+def test_turn_after_own_switch_not_lost(start):
+    """主动换人：换上时对方已经出完手、又轮到我了，这一回合要照常出手，不能等到超时。"""
+    b, f = start("紫")
+    did = []
+
+    def on_round(rnd):
+        did.append(rnd)
+        if rnd == 1:
+            f._switched = f._turn_over = True         # switch_to 里倒计时走掉过，返回时已经是新回合
+            return True
+        return f.skill(4)
+
+    f.battle_loop("紫", lambda a: False, on_round, max_s=30)
+    assert did[:2] == [1, 2] and not f.stuck

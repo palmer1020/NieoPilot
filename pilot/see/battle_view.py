@@ -89,9 +89,12 @@ def own_dead(a) -> bool:
 # ---------------------------------------------------------------- 面板
 
 def switch_panel_open(a) -> bool:
-    """切换精灵面板：头像栏两头的银色支架，或者「出战」按钮是蓝的。"""
+    """切换精灵面板：头像栏两头的银色支架，或者「出战」按钮是蓝的。
+
+    捕捉和道具面板第二排第一格也在按钮那个位置，格子里有东西就像按钮（实测是超能胶囊），所以要先排除。
+    """
     r, _g, b = mean_rgb(a, (412, 672, 418, 677))
-    if r > 100 and b > 150:
+    if r > 100 and b > 150 and not capsule_panel_open(a) and not item_panel_open(a):
         return True
     return all(((p := a[y0:y1, x0:x1]).min(2) > 170).mean() > 0.35 and (p.max(2) - p.min(2) < 40).mean() > 0.5
                for x0, y0, x1, y1 in SWITCH_WINGS)
