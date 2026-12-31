@@ -1,4 +1,5 @@
 import os
+import sys
 
 import pytest
 
@@ -93,7 +94,8 @@ def test_every_button_is_in_a_group():
 
 def test_window(world, monkeypatch):
     """跑起来以后模式按钮变灰，停好再亮；小号点不了大号才有的；清空日志只清界面。"""
-    monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
+    if sys.platform != "win32":
+        monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")      # Windows 上开真窗口
     try:
         from PyQt6.QtWidgets import QApplication
     except ImportError as e:
@@ -103,6 +105,8 @@ def test_window(world, monkeypatch):
     app = QApplication.instance() or QApplication([])
     monkeypatch.setattr(panel, "game_log_path", lambda inst: None)
     w = Panel()
+    w.show()
+    app.processEvents()
     btn = {item["名"]: b for b, item in w.modes}
     btn["双塔"].click()
     assert world.opened[0][1] == "main" and not btn["日常"].isEnabled()
