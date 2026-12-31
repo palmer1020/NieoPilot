@@ -69,7 +69,7 @@ def hide_pets(ids, res: Optional[Path] = None, logs: Optional[str] = None) -> bo
 
     几个号共用游戏目录，所以各记各的，别的号正藏着的不放回来。没有原版备份的不藏。
     """
-    res = Path(res) if res else resource_dir()
+    res = Path(res) if res else config.resource_dir()
     logs = logs or accounts.LOGS_DIR
     os.makedirs(logs, exist_ok=True)
     (Path(logs) / f"swf_hide_{instance()}.json").write_text(json.dumps(sorted(ids)), encoding="utf-8")
