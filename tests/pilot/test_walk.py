@@ -85,3 +85,39 @@ def test_goto_planet_clicks_again_when_swallowed(game):
 
     game.on_click = press
     assert walk.goto_planet("新地图.实验室", 5)
+
+
+def test_goto_planet_wrong_planet_on_other_page(game):
+    """世界地图停在帕诺页时点尼古尔星的位置，进了帕诺的另一个星球：要返回换星系再点。"""
+    page = ["帕诺星系"]
+
+    def press(x, y):
+        if (x, y) == point("新系统.地图"):
+            game.paint(walk.WORLD_MAP_OPEN_BOX, walk.WORLD_MAP_OPEN_RGB)
+        elif (x, y) == point("新地图.返回"):
+            page[0] = "首页"
+            game.paint((0, 0, 600, 600), (90, 0, 0))
+        elif (x, y) == point("新地图.卡兰星系") and page[0] == "首页":
+            page[0] = "卡兰星系"
+            game.paint((0, 0, 600, 600), (0, 90, 0))
+        elif (x, y) == point("新地图.卡兰星系.尼古尔星"):
+            game.clear()
+            game.enter_map(328 if page[0] == "卡兰星系" else 57)
+
+    game.enter_map(20)
+    game.on_click = press
+    assert walk.goto_planet("新地图.卡兰星系.尼古尔星", 328)
+    assert screen.last_map() == 328
+
+
+def test_goto_other_galaxy_clicks_planet_again_when_swallowed(game):
+    """星系页刚切过来时点星球被吞，地图还开着，要再点一次。"""
+    def press(x, y):
+        if (x, y) == point("新系统.地图"):
+            game.paint(walk.WORLD_MAP_OPEN_BOX, walk.WORLD_MAP_OPEN_RGB)
+        elif (x, y) == point("新地图.帕诺星系.云霄星") and game.clicks.count((x, y)) == 2:
+            game.clear()
+            game.enter_map(25)
+
+    game.on_click = press
+    assert walk.goto_other_galaxy("帕诺星系", "云霄星", 25)

@@ -124,6 +124,9 @@ def test_window(world, qt):
     w.pick("main")
     assert btn["全天自动"].isEnabled()
     w.close()
+    w = Panel()                     # 停着的时候重新打开：不显示上次留下的日志
+    assert w.log_box.toPlainText() == "" and panel.log_tail("main") == "在跑"
+    w.close()
     qt.processEvents()
 
 
