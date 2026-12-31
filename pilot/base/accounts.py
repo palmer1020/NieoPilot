@@ -11,13 +11,11 @@ import time
 from typing import List, Optional, Tuple
 
 from pilot.base import screens
-from pilot.base.config import ROOT, load_local
+from pilot.base.config import GAME_LOG_DIR, LOGS_DIR, load_local
 from pilot.base.log_lines import login_uid
 from pilot.base.stop import instance
 
 GAME_EXES = {"nieo.exe", "nieo_breathe.exe"}
-GAME_LOG_DIR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "nieo", "log")
-LOGS_DIR = os.path.join(ROOT, "logs")
 REGISTRY = os.path.join(LOGS_DIR, "instances.json")
 LAUNCH_LOCK = os.path.join(LOGS_DIR, "launch.lock")
 

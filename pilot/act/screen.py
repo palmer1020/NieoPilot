@@ -3,7 +3,7 @@ import logging
 import os
 import time
 
-from pilot.base.config import ROOT
+from pilot.base.config import SHOT_DIR
 from pilot.base.game import Game
 from pilot.base.points import point
 from pilot.base.stop import check_stop, instance
@@ -11,7 +11,6 @@ from pilot.see import dialogs, maps
 from pilot.see.probes import diff
 
 log = logging.getLogger("pilot")
-SHOT_DIR = os.path.join(ROOT, "screenshots")
 
 held_s = 0.0        # 停下等人一共花了多少秒，等待函数会把它从超时里扣掉
 _game = None
