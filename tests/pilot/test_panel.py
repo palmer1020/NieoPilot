@@ -154,3 +154,58 @@ def test_asks_for_the_game_folder_only_when_lost(world, qt, tmp_path, monkeypatc
 
 def _lost():
     raise FileNotFoundError
+
+
+def test_shift_esc_stops_every_account(world, monkeypatch):
+    """没在界面里开的也要看得到停止文件；3 秒后收走，不挡下一次。"""
+    now = [100.0]
+    monkeypatch.setattr(panel.time, "time", lambda: now[0])
+    monkeypatch.setattr(panel, "_hold_until", 0.0)
+    panel.stop_all()
+    for inst in panel.NAMES:
+        panel.tidy(inst)
+        assert os.path.exists(stop.stop_file(inst))
+    now[0] += 4
+    for inst in panel.NAMES:
+        panel.tidy(inst)
+        assert not os.path.exists(stop.stop_file(inst))
+
+
+def test_preview_picture(world, qt):
+    import numpy as np
+
+    from pilot.run.panel_window import PREVIEW_H, PREVIEW_W, Panel
+
+    w = Panel()
+    a = np.zeros((700, 1200, 3), np.int32)
+    a[:, 600:] = (200, 30, 40)
+    w.frame.emit(a)
+    pic = w.lbl_canvas.pixmap().toImage()
+    assert (pic.width(), pic.height()) == (PREVIEW_W, PREVIEW_H)
+    assert pic.pixelColor(400, 100).getRgb()[:3] == (200, 30, 40) and pic.pixelColor(50, 100).red() == 0
+    w.frame.emit(None)
+    assert "未找到" in w.lbl_canvas.text()
+    w.close()
+
+
+def test_login_commands(game, monkeypatch, capsys):
+    from pilot.run import login as cmd
+
+    monkeypatch.setitem(cmd.DO, "refresh", ("刷新登录", lambda: True))
+    monkeypatch.setitem(cmd.DO, "login", ("仅登录", lambda: False))
+    assert cmd.main(["refresh"]) == 0 and cmd.main(["login"]) == 1
+    names = {b["名"]: b["命令"] for b in panel.buttons("alt")}
+    assert names["🔄 刷新登录"] == ["pilot.run.login", "refresh"]
+
+
+def test_layout_leaves_the_panel_alone_on_the_game_screen(monkeypatch):
+    from pilot.base import screens
+
+    seen = []
+    monkeypatch.setattr(screens, "monitors", lambda: [])
+    monkeypatch.setattr(screens, "enforce_layout", lambda windows: seen.append([w[0] for w in windows]) or [])
+    monkeypatch.setattr(panel, "game_hwnd", lambda inst: 0)
+    for slots in ((0, 1), (0, 0)):
+        monkeypatch.setattr(screens, "slots_for", lambda inst, displays, slots=slots: slots)
+        panel.layout(1)
+    assert seen[0][0] == "Pilot" and "Pilot" not in seen[1] and "大号的游戏" in seen[1]

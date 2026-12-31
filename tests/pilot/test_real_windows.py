@@ -96,3 +96,37 @@ def test_every_screen_reports_its_own_real_size():
             "assert [(d['monitor'][2] - d['monitor'][0], d['monitor'][3] - d['monitor'][1]) for d in m] "
             "== [(r.PelsWidth, r.PelsHeight) for r in real]")
     subprocess.run([sys.executable, "-c", code], check=True)
+
+
+def test_layout_guard_on_a_real_window(blue_window):
+    import win32con
+    import win32gui
+
+    displays = screens.monitors()
+    i = screens.monitor_of(displays[0]["monitor"], displays)
+    win32gui.ShowWindow(blue_window.hwnd, win32con.SW_RESTORE)      # 前面的用例可能留它最大化着
+    blue_window.redraw()
+    assert not screens._in_place(blue_window.hwnd, i, displays)
+    screens._maximize_on(blue_window.hwnd, displays[i])
+    blue_window.redraw()
+    assert screens._in_place(blue_window.hwnd, i, displays)
+    win32gui.ShowWindow(blue_window.hwnd, win32con.SW_RESTORE)
+
+
+def test_shift_esc_can_be_registered():
+    """能登记，按下能收到。"""
+    import ctypes
+    import threading
+
+    from pilot.base import hotkey
+
+    pressed = threading.Event()
+    t = threading.Thread(target=hotkey.on_shift_esc, args=(pressed.set,), daemon=True)
+    t.start()
+    time.sleep(0.5)
+    assert t.is_alive()
+    user32 = ctypes.windll.user32
+    user32.PostThreadMessageW(t.native_id, hotkey.WM_HOTKEY, 1, 0)
+    assert pressed.wait(3)
+    user32.PostThreadMessageW(t.native_id, 0x0012, 0, 0)     # WM_QUIT
+    t.join(3)
