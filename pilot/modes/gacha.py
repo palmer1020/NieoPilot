@@ -340,11 +340,11 @@ def release_buy_gacha(**kw) -> dict:
 
 
 def _chain(buy=None, target=None, release=None, max_pulls: int = DEFAULT_PULLS,
-                      absorber: bool = False) -> dict:
+                      absorber=None) -> dict:
     """刷新 → 记数 → 放生（暗影系除外）→ 买牌 → 扭蛋 → 放暗影系 → 记数。
 
     buy：None = 看一次性标记文件；True / False 强制。target：买几张，None = 买得起的一半，最多 5000。
-    release=False 或 NIEO_NO_RELEASE=1：两次放生都跳过，其余照做。absorber=True：最后把能量吸收器用掉。
+    release=False 或 NIEO_NO_RELEASE=1：两次放生都跳过，其余照做。absorber：最后把扭出来的能量吸收器用掉，None = 大号用、别的号不用。
     """
     from pilot.modes import release as R
     from pilot.modes import weekly as W
@@ -398,10 +398,10 @@ def _chain(buy=None, target=None, release=None, max_pulls: int = DEFAULT_PULLS,
     if out["扭蛋"]:
         # 胶囊数量要有人看图补数；「该扭蛋了」的标记用完删掉
         open(_file("capsule_count_pending.flag"), "w").close()
-    if absorber:
+    if absorber if absorber is not None else instance() == "main":
         from pilot.modes import box_items
 
-        out["能量吸收器"] = box_items.use_all("能量吸收器")
+        out["能量吸收器"] = box_items.use_all("能量吸收器")      # 缺图标模板时一下也不点，只报出来
     D.say(f"放生→买牌→扭蛋：{out}")
     return out
 

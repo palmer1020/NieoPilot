@@ -13,12 +13,13 @@ from typing import Optional
 import numpy as np
 
 from pilot.act import screen
-from pilot.act.bag import prep_pets
+from pilot.act.bag import check_bags
 from pilot.act.dialogs import clear_dialogs
 from pilot.act.screen import ck, click, grab, last_map, reader, save, say
 from pilot.base.clock import last_six_am
 from pilot.base.config import PILOT_DIR, ROOT
 from pilot.base.log_lines import connection_timed_out, line_has_login_swf
+from pilot.base.pet_swf import PetSwf
 from pilot.base.points import point
 from pilot.base.stop import check_stop, instance
 from pilot.see.dialogs import dlg
@@ -31,6 +32,7 @@ SERVER_KEYS = ("新系统.服务器一", "新系统.服务器二", "新系统.�
 SERVER_DIGIT_XY = ((307, 241), (736, 241), (307, 300))      # 三个位置上编号数字的中心，编号会换位置
 ACCOUNT_SERVER = {"alt3": 2}                                # 小小号在测试服，其他号在 3 号服
 LOGIN_BLUE = (47, 167, 238)
+LOGIN_BACK = (1146, 58)     # 账号密码页右上角「返回」
 SWITCHES = {"新系统.屏蔽": (1159, 626), "新系统.静音": (1129, 628)}
 
 SWF_WAIT_S = 60.0
@@ -56,7 +58,7 @@ def _server_digit() -> int:
 def _local_image(name: str):
     path = os.path.join(LOCAL_DIR, name)
     if not os.path.isfile(path):
-        say(f"缺 {os.path.relpath(path, ROOT)}，先截好这张图")
+        say(f"缺 {path}，先截好这张图")
         return None
     return load_image(path)
 
@@ -164,12 +166,26 @@ def _enter_server(key: str, log, net) -> bool:
     return False
 
 
+def _start_and_pick() -> bool:
+    """开始 → 选本号的卡片。没看到卡片可能是停在账号密码页：点右上角「返回」再走一遍，不输密码。"""
+    for k in range(2):
+        for _ in range(4):
+            ck("新系统.开始")
+            time.sleep(0.05)
+        if _pick_account():
+            return True
+        if not os.path.isfile(os.path.join(LOCAL_DIR, f"accounts/{instance()}.png")):
+            return False                    # 缺图才认不出，重走也一样
+        if k == 0:
+            say("点「返回」，重走一遍登录")
+            click(*LOGIN_BACK, ui=True)
+            time.sleep(1.0)
+    return False
+
+
 def _click_until_map() -> bool:
     log, net = reader(), reader()       # 一个看进图，一个看连不连得上
-    for _ in range(4):
-        ck("新系统.开始")
-        time.sleep(0.05)
-    if not _pick_account():
+    if not _start_and_pick():
         return False
     where = _to_server_page(log, net)
     if where != "server":
@@ -224,11 +240,30 @@ def _restart_to_login() -> bool:
     return False
 
 
+_swf_looked = False
+
+
+def _look_pet_swf() -> None:
+    """每次开程序抽查一遍普通 PetSWF。没换好只提醒：要关了游戏才能换，不在这里动游戏文件。"""
+    global _swf_looked
+    if _swf_looked:
+        return
+    _swf_looked = True
+    try:
+        bad = PetSwf().glance()
+    except Exception as e:
+        say(f"普通 PetSWF 没查成：{e}")
+        return
+    if bad:
+        say(f"普通 PetSWF 没换好：{'；'.join(bad)}。关掉游戏后跑 python -m pilot.run.pet_swf apply")
+
+
 def refresh_to_shield(max_retries: int = 3) -> bool:
     """刷新登录：重启游戏，登录，打开屏蔽和静音。失败就再来，最多 max_retries 次。
 
     连不上服务器时不重启重试，直接返回 False。
     """
+    _look_pet_swf()
     for k in range(max_retries + 1):
         check_stop("刷新登录")
         try:
@@ -245,10 +280,11 @@ def refresh_to_shield(max_retries: int = 3) -> bool:
 a_refresh = refresh_to_shield
 
 
-def reconnect(lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙王", heal=(), bag: int = 1,
+def reconnect(lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙王", heal=(), bag2: bool = False, repair=None,
               check=None, tries: int = 1, after_follow=None) -> bool:
-    """所有模式刷新重连都走这里：刷新登录，再开一次背包做完恢复、首发、跟随。
+    """所有模式开局和刷新重连都走这里：刷新登录，再开一次背包核对、恢复、首发、跟随（bag.check_bags）。
 
+    bag2=True：这个模式要用背包二，先核对它；repair 见 check_bags。
     check() 返回缺的东西就再刷新，最多 tries 次。after_follow() 是跟随之后要插进来做的事（元神、孵化到点）。
     lead、follow、heal 都不给就只刷新，不开背包。
     """
@@ -261,16 +297,16 @@ def reconnect(lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙
         say(f"重连后检查不过：{missing}")
     else:
         return False
-    if (lead or follow or heal) and not prep_pets(bag=bag, heal=heal, lead=lead, follow=follow):
+    if (lead or follow or heal) and not check_bags(heal=heal, lead=lead, follow=follow, bag2=bag2, repair=repair):
         return False
     if follow and after_follow:
         after_follow()
     return True
 
 
-def mode_start(follow: str = "鱼龙王") -> bool:
-    """每个模式的开头：刷新登录，背包一，跟随。"""
-    return reconnect(lead=None, follow=follow)
+def mode_start(follow: str = "鱼龙王", **kw) -> bool:
+    """每个模式的开头：刷新登录，核对背包，斯特尔首发，跟随。"""
+    return reconnect(follow=follow, **kw)
 
 
 def _mark_path() -> str:
@@ -290,3 +326,19 @@ def nier_restart_due(now: Optional[dt.datetime] = None) -> bool:
             return dt.datetime.fromisoformat(f.read().strip()) < last_six_am(now)
     except (OSError, ValueError):
         return False
+
+
+def kicked() -> bool:
+    """被踢回了登录页：掉线、被顶号、维护，或者北京 06:00 换天。"""
+    return screen.game().log.at_login
+
+
+def back_online(**kw) -> bool:
+    """被踢回登录页就重新登录，参数同 reconnect。没被踢什么也不做。返回现在能不能接着跑。
+
+    各模式在两步之间、两场之间调一次；做到一半被踢的那一步要重做。
+    """
+    if not kicked():
+        return True
+    say(f"回到了登录页，重新登录。截图 {save('kicked')}")
+    return reconnect(**kw)

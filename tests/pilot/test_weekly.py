@@ -22,6 +22,7 @@ class World:
             "match": lambda a, name, x, y, thr=15: name in self.names, "mode_start": lambda: True,
             "goto_planet": lambda *a: True, "reconnect": lambda *a, **k: True, "last_map": lambda: 0,
             "handle_dialogs": lambda **k: None, "clear_dialogs": lambda **k: None, "map_ready": lambda: True,
+            "back_online": lambda **k: True, "kicked": lambda: False,
         }.items():
             mp.setitem(vars(shared), name, f)
         mp.setattr(weekly, "time", SimpleNamespace(time=lambda: self.now, sleep=self.sleep))
@@ -235,7 +236,7 @@ def test_gold_resumes_and_stops_on_unknown_result(world, monkeypatch):
     monkeypatch.setattr(weekly, "gold_reward_30", lambda a: next(rewards))
     world.box = "two2"
     assert weekly.gold_buy_week() is False
-    ok = tuple(weekly.OK_XY["two2"])
+    ok = weekly.two_xy("two2")
     assert world.clicks.count(ok) == 2
     assert weekly.week_done()["瞭望露台金豆_n"] == 3 and weekly.week_done()["瞭望露台金豆_待核实"]
     world.clicks.clear()
@@ -250,7 +251,7 @@ def test_gold_buys_only_what_is_left(world, monkeypatch):
     monkeypatch.setattr(weekly, "gold_reward_30", lambda a: True)
     world.box = "two"
     assert weekly.gold_buy_week() is True
-    assert world.clicks.count(tuple(weekly.OK_XY["two"])) == 1
+    assert world.clicks.count(weekly.two_xy("two")) == 1
 
 
 # ---------- 苏克、福袋、贾斯汀 ----------

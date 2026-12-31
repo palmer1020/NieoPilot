@@ -156,13 +156,12 @@ class Worker:
             while (told("main_login") or 0) < t and time.time() - t < LOGIN_S and not told("main_quit"):
                 check_stop("等大号登录")
                 time.sleep(0.5)
-        ok = D.refresh_to_shield()
         if self.me == "main":
+            ok = D.reconnect()
             tell("main_login", time.time())
-        if not ok:
+            return ok and self.prep_team()
+        if not D.refresh_to_shield():
             return False
-        if self.me == "main":
-            return D.follow_fish() and self.prep_team()
         return D.follow(LEAD["alt"], None)
 
     def prep_team(self) -> bool:
@@ -179,10 +178,8 @@ class Worker:
         return D.close_bag() and ok
 
     def put_back(self) -> bool:
-        """收尾：大号背包二还原，两个号都切回背包一并设跟随。"""
-        if self.me != "main":
-            return D.follow(LEAD["alt"], None)
-        return restore_team()
+        """收尾：大号背包二还原，切回背包一。小号没换过背包，不用动。跟随登录时设过，不再点。"""
+        return self.me != "main" or restore_team()
 
     # --- 一场
     def queue(self) -> str:
@@ -338,12 +335,12 @@ class Moves:
 
 
 def restore_team() -> bool:
-    """大号背包二换回原来的 6 只，切回背包一，鱼龙王跟随。"""
-    ok = D.bag2_open() and D.bag2_empty_all() and D.restore_bag2()
+    """大号背包二换回原来的 6 只，切回背包一就关，不设首发、不跟随。"""
+    ok = D.reset_bag2()
     if not ok:
         D.save("peak_restore")
         D.say("背包二没还原好，请看截图")
-    return D.prep_pets(bag=1, lead="斯特尔", follow="鱼龙王") and ok
+    return D.prep_pets(bag=1) and ok
 
 
 # ---------- 命令行 ----------

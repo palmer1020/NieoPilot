@@ -132,10 +132,14 @@ def test_hatched_by_gray_icons_only_when_start_button_can_be_told(ui):
 
 
 def test_yuanshen_done_needs_all_templates(ui, monkeypatch):
-    monkeypatch.setattr(B, "ys_panel", lambda a: True)
+    low = [True]
+    monkeypatch.setattr(B, "_ys_x_low", lambda a: low[0])
     assert not B.ys_A(blank())
-    ui.have = {"ys_title_C.png", "yuanshen_bead_green.png", "yuanshen_bead_purple.png"}
+    ui.have = {"ys_title_C.png", "yuanshen_bead_purple.png"}
     assert B.ys_A(blank())
+    low[0] = False                      # X 在选珠的位置：整页认不出的珠子，不是已完成
+    assert not B.ys_A(blank())
+    low[0] = True
     ui.tpls = {"ys_title_C.png"}
     assert not B.ys_A(blank())
 
@@ -195,6 +199,36 @@ def test_missing_pink_template_keeps_count(ui, beads):
     T.pink_set(1)
     assert B._ys_pick(ui.frame) == "ok"
     assert T.pink_count() == 1
+
+
+def test_start_seen_by_close_button_moving(ui, beads, monkeypatch):
+    """没有「进行中」标题的小图时，确认后 X 换了位置就算开始，并存图留着裁标题。"""
+    beads.starts = False
+    monkeypatch.setattr(B, "ys_B", lambda a: False)
+    monkeypatch.setattr(B, "_ys_x_low", lambda a: tuple(B.YS["选珠确认"]) in ui.clicks)
+    assert B._ys_pick(ui.frame) == "ok"
+    assert T.ys_n() == 1 and "ys_C" in ui.saves
+
+
+def test_purple_bead_picture_and_button_position():
+    """真机裁的紫珠图放回五个格子，每格都认得出；空画面认不出。"""
+    bead = shared.tpl("yuanshen_bead_purple.png")
+    a = blank()
+    for x in B.YS["珠子格x"]:
+        a[320:400, x - 40:x + 40] = bead
+    assert B.ys_beads(a) == [(i, "purple") for i in range(5)] and B.ys_beads(blank()) == []
+    x_btn = shared.tpl("ys_x_btn.png")
+    for (x, y), low in (((874, 119), False), ((862, 125), True)):
+        a = blank()
+        a[y:y + x_btn.shape[0], x:x + x_btn.shape[1]] = x_btn
+        assert B.ys_panel(a) and B._ys_x_low(a) is low
+
+
+def test_unrecognised_breeding_panel_is_closed(ui, monkeypatch):
+    assert not B.open_peiyu()
+    assert ui.clicks[-1] == tuple(B.PEIYU["关闭"])
+    ui.have, ui.clicks[:] = {"peiyu_title.png"}, []
+    assert not B.open_peiyu() and tuple(B.PEIYU["关闭"]) not in ui.clicks
 
 
 def test_start_not_seen_is_not_recorded(ui, beads):

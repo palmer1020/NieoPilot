@@ -236,16 +236,22 @@ def ys_B(a) -> bool:
     return bool(ys_beads(a))
 
 
+def _ys_x_low(a) -> bool:
+    """X 在进行中那种面板的位置。选珠时的 X 偏右上一点，不会对上。"""
+    return _match_near(a, "ys_x_btn.png", 862, 125, r=6)
+
+
 def ys_panel(a) -> bool:
-    """元神面板开着：右上角有 X。选珠时的 X 比另外两种偏右上一点。"""
-    return _match_near(a, "ys_x_btn.png", 862, 125, r=6) or _match_near(a, "ys_x_btn.png", 872, 115, r=12)
+    """元神面板开着：右上角有 X。"""
+    return _ys_x_low(a) or _match_near(a, "ys_x_btn.png", 872, 115, r=12)
 
 
 def ys_A(a) -> bool:
-    """已完成。没有它自己的模板，靠排除另外两种来认，所以另外两种的模板图缺一张就不算。"""
-    if any(D.tpl(n) is None for n in ("ys_title_C.png", "yuanshen_bead_green.png", "yuanshen_bead_purple.png")):
+    """已完成。没有它自己的模板，靠排除另外两种来认，所以认进行中的标题图和紫珠图缺一张就不算。
+    整页都是认不出的珠子时，X 在选珠的位置，也不会当成已完成。"""
+    if any(D.tpl(n) is None for n in ("ys_title_C.png", "yuanshen_bead_purple.png")):
         return False
-    return ys_panel(a) and not ys_C(a) and not ys_B(a)
+    return _ys_x_low(a) and not ys_C(a) and not ys_B(a)
 
 
 def to_nono_ring() -> bool:
@@ -365,12 +371,14 @@ def _ys_pick(a) -> str:
     D.click(YS["珠子格x"][pick[0]], YS["珠子格y"])
     time.sleep(0.4)
     D.click(*YS["选珠确认"])
-    if D.wait(ys_C, 6) is None:
+    # 从选珠页刚点完确认，X 换到进行中的位置就是开始了；这时不可能已经完成，缺标题小图也分得清
+    if D.wait(lambda a: ys_C(a) or (_ys_x_low(a) and not ys_B(a)), 6) is None:
         D.save("ys_start_fail")
         T.note_fail("ys", "点了确认，没进入进行中", D.say)
         _ys_close(YS["选珠关闭"])
         return "fail"
     T.ys_started()
+    D.save("ys_C", D.ui_stable((300, 100, 900, 420), settle=0.5, to=3.0))
     if pick[1] == "pink":
         T.pink_add(-1, "放进转化仪")
     d = T.load()
@@ -482,6 +490,8 @@ def open_peiyu() -> bool:
             D.click(*PEIYU["精灵信息卡关闭"])
             D.wait(lambda a: not _pet_card(a), 2)
     D.save("peiyu_fail")
+    if D.tpl("peiyu_title.png") is None:
+        D.click(*PEIYU["关闭"])     # 可能开着只是认不出，留着会挡住后面的背包和走路
     D.say("培育仓没开")
     return False
 
@@ -695,7 +705,7 @@ def breed_bag2_ready() -> bool:
     if not ok:
         D.save("breed_bag2")
         D.say("出蛋：背包二不是原来 6 只，还原")
-        ok = D.bag2_empty_all() and D.restore_bag2() and D.wait(same, 4) is not None
+        ok = D.reset_bag2() and D.wait(same, 4) is not None
     D.ck("精灵背包.关闭精灵背包")
     time.sleep(0.6)
     return bool(ok)

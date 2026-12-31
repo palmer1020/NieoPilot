@@ -2,7 +2,7 @@
 
 每一轮：点它叫醒 → 它下树 → 开射击菜单、选准星、射它，做 5 遍 → 点它两下进战斗。
 对战用 NewNieoLoop.fight。没弄成就出图再进图，换一种做法；叫得醒的做法接着用，叫不醒的先不用。
-每一步的结果写进 logs/ite_<号>_<月日>.jsonl。
+每一步的结果写进 logs/ite_<号>_<月日>.jsonl，全程录像在 logs/ite_video/。
 """
 import json
 import os
@@ -12,13 +12,14 @@ import numpy as np
 
 from pilot.act import bag, interact, walk
 from pilot.act import screen as S
+from pilot.act.dialogs import dialog_guard
+from pilot.act.recorder import ScreenRecorder
 from pilot.base import accounts, clock
 from pilot.base.stop import instance
 from pilot.battle import wild_fight as WF
 from pilot.modes import wild_travel
-from pilot.modes.new_nieo_loop import LEAD, MAX_RESTARTS, TEAM, NewNieoLoop
+from pilot.modes.new_nieo_loop import MAX_RESTARTS, NewNieoLoop
 from pilot.see.battle_view import in_battle_panel
-from pilot.see.colors import enemy_color, own_color
 from pilot.see.maps import map_pt
 
 STAR, WOOD, HOUR = 404, 414, 20
@@ -268,21 +269,19 @@ class Ite:
 
     def run(self) -> dict:
         lp = self.lp
-        a = lp.grab()
         if not self.in_hour():
             lp.say("伊特只在北京 20 点到 21 点抓，现在不是")
             return dict(lp.stats)
-        if in_battle_panel(a) and (own_color(a) or enemy_color(a)):
-            lp.say("开局时在战斗里，不动")
+        if lp.in_fight(True):
             return dict(lp.stats)
         if time.localtime().tm_gmtoff != 8 * 3600:
             lp.say("注意：这台电脑不是北京时间，伊特可能进不了战斗")
-        lp.wait_back_on_map(8)
-        lp.pending_recover = [WF.OURS[n] for n in TEAM]
-        ready = bag.prep_pets(heal=TEAM, lead=LEAD) if self.main else self.heal()
-        if ready and self.main:
-            lp._recovered(lp.pending_recover)
-        ok = ready and (go_414() or go_414())
+        with dialog_guard() as lp.guard, ScreenRecorder("ite", os.path.join(accounts.LOGS_DIR, "ite_video")):
+            return self.catch()
+
+    def catch(self) -> dict:
+        lp = self.lp
+        ok = lp.full_restart(STAR) and (self.main or self.heal()) and (go_414() or go_414())
         t0 = lp.now()
         while self.in_hour() and not lp.soft_stopped():
             if not ok:
@@ -291,7 +290,11 @@ class Ite:
                     lp.say(f"伊特刷新了 {MAX_RESTARTS} 次还在出问题，结束")
                     break
                 continue
-            if S.last_map() != WOOD:
+            why = lp.lost()
+            if why:
+                lp.say(f"{why} → 刷新重来")
+                ok = False
+            elif S.last_map() != WOOD:
                 ok = go_414()
             elif self.one_round():
                 ok = self.battle()

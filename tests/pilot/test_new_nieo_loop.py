@@ -1,6 +1,5 @@
 """野外模式：不开游戏，用假画面、假时间、假动作测。"""
-import importlib
-import sys
+import contextlib
 import types
 
 import numpy as np
@@ -9,25 +8,16 @@ import pytest
 from pilot.modes import wild_maps as W
 from pilot.see.colors import PAL
 
-# 别的线程还没写完的模块先用空模块顶上，下面会把用到的函数都换成假的
-for name in ("pilot.see.battle_view", "pilot.see.dialogs", "pilot.see.maps", "pilot.act.screen", "pilot.act.walk", "pilot.act.bag",
-             "pilot.act.login", "pilot.battle.wild_fight", "pilot.modes.timers", "pilot.modes.gacha"):
-    try:
-        importlib.import_module(name)
-    except ModuleNotFoundError:
-        mod = types.ModuleType(name)
-        mod.in_battle_panel = mod.round_probe = None
-        sys.modules[name] = mod
-        parent, _, leaf = name.rpartition(".")
-        setattr(importlib.import_module(parent), leaf, mod)
+from pilot.act import bag, login, screen, walk
+from pilot.base import accounts, stop
+from pilot.battle import wild_fight as WF
+from pilot.modes import engage as E
+from pilot.modes import spawn_scan, wild_travel
+from pilot.modes import new_nieo_loop as N
+from pilot.see import dialogs, maps
 
-from pilot.act import bag, login, screen, walk  # noqa: E402
-from pilot.base import accounts, stop  # noqa: E402
-from pilot.battle import wild_fight as WF  # noqa: E402
-from pilot.modes import engage as E  # noqa: E402
-from pilot.modes import gacha, spawn_scan, timers, wild_travel  # noqa: E402
-from pilot.modes import new_nieo_loop as N  # noqa: E402
-from pilot.see import dialogs, maps  # noqa: E402
+# 定时和扭蛋由日常那边写，这里只用假的，不放进 sys.modules，免得漏到别的测试
+timers, gacha = types.SimpleNamespace(), types.SimpleNamespace()
 
 STAND = {10: [(540, 480)], 11: [(720, 410)], 320: [(690, 575)]}
 
@@ -48,6 +38,7 @@ class World:
         self.held = False
         self.outcomes = []
         self.now_due = []
+        self.kicked = False
         self.enter = True
         self.login_map = 102        # 刷新登录后人在哪
         self.frame = self.frame_key = None
@@ -178,12 +169,16 @@ def w(monkeypatch, tmp_path):
     def reconnect(**kw):
         w.did.append(("刷新",))
         w.battle = w.goto = w.box = None
+        w.kicked = False
         w.set_map(w.login_map)
         if kw.get("after_follow"):
             kw["after_follow"]()
         return True
 
-    put(login, reconnect=reconnect)
+    put(login, reconnect=reconnect, kicked=lambda: w.kicked)
+    w.guard = types.SimpleNamespace(stuck="")
+    put(N, dialog_guard=lambda: contextlib.nullcontext(w.guard))
+    put(N, optional={"timers": timers, "gacha": gacha}.get)
     put(timers, trigger_now=lambda: list(w.now_due), run_if_due=lambda: w.now_due and w.did.append(("计时",)))
     put(gacha, release_buy_gacha=lambda: w.did.append(("扭蛋",)))
     put(WF, WildFight=FakeFight, PP_MAX={3: 5, 4: 30}, GACHA_FLAG=str(tmp_path / "flag"),
@@ -433,14 +428,6 @@ def test_gacha_flag_between_fights(w, monkeypatch):
     assert w.did[:2] == [("扭蛋",), ("刷新",)] and len(w.fights) == 1
 
 
-def test_hidden_pets_need_restart(w):
-    hidden = []
-    w.spawns = {(320, 4): "蓝绿"}
-    w.login_map = 320
-    run(w, home=320, rare=True, lp=loop(w, hide_pets=hidden.append))
-    assert hidden == [W.hide_ids(320)] and w.did == [("刷新",)] and len(w.fights) == 1
-
-
 def test_give_up_after_six_restarts(w, monkeypatch):
     login.reconnect = lambda **kw: w.did.append(("刷新",)) or False
     w.map = None
@@ -480,3 +467,85 @@ def test_small_ring_uses_map_attr():
     x, y = spawn_scan.player_pos(a, {"宽": [18, 60]})
     assert abs(x - 312) < 1 and abs(y - 379.5) < 1
     assert spawn_scan.player_pos(a, {"宽": [18, 60], "排除": [[290, 390, 330, 420]]}) is None
+
+
+# --- 开局
+
+def test_mode_starts_with_one_login(w):
+    w.login_map = 102
+    w.now_due = ["元神"]
+    w.spawns = {(10, 3): "紫"}
+    run(w, prepare=True)
+    assert w.did.count(("刷新",)) == 1 and w.did[:2] == [("刷新",), ("计时",)]
+    assert not [d for d in w.did if d[0] == "恢复"]       # 恢复在刷新登录里一起做，不再开第二次背包
+    assert len(w.fights) == 1
+
+
+def test_start_leaves_a_fight_alone(w, monkeypatch):
+    w.battle = w.t - 10
+    monkeypatch.setattr(N, "own_color", lambda a: "橄榄")
+    run(w, prepare=True)
+    assert not w.did and not w.fights
+
+
+# --- 大问题：掉线、框点不掉
+
+def test_kicked_to_login_page_restarts(w):
+    w.spawns = {(10, 3): "紫"}
+    w.kicked = True
+    assert run(w)["restart"] == 1 and len(w.fights) == 1
+
+
+def test_kicked_while_waiting_for_rare(w, monkeypatch):
+    w.map = w.login_map = 320
+    lp, base = loop(w), N.NewNieoLoop.rebase
+    real, seen = N._HomeRun.restart, []
+
+    def rebase(self):
+        w.kicked = not seen         # 拍完基线、开始等的时候掉线
+        return base(self)
+
+    def restart(self):
+        seen.append(self.trouble)
+        w.spawns = {(320, 4): "蓝绿"}
+        return real(self)
+
+    monkeypatch.setattr(N.NewNieoLoop, "rebase", rebase)
+    monkeypatch.setattr(N._HomeRun, "restart", restart)
+    run(w, 1, 320, lp=lp, rare=True)
+    assert seen == ["回到了登录页"] and len(w.fights) == 1
+
+
+def test_box_the_guard_cannot_close(w):
+    w.spawns = {(10, 3): "紫"}
+    w.guard.stuck = "1and1"
+    assert run(w)["restart"] == 1 and not w.guard.stuck
+
+
+def test_failed_timer_is_retried_but_not_back_to_back(w):
+    lp = loop(w)
+    w.now_due = ["孵化"]
+    assert lp.timers_due() == ["孵化"]
+    lp.mark_timers()
+    assert not lp.timers_due()
+    w.t += N.TIMER_GAP_S + 1
+    assert lp.timers_due() == ["孵化"]
+
+
+def test_hide_pets_needs_a_restart_only_when_files_changed(w):
+    w.spawns = {(320, 4): "蓝绿"}
+    w.login_map = w.map = 320
+    asked = []
+    for changed, restarts in ((True, 1), (False, 0)):
+        w.map = 320
+        lp = loop(w, hide_pets=lambda ids, c=changed: asked.append(set(ids)) or c)
+        assert run(w, 1, 320, lp=lp, rare=True)["restart"] == restarts
+    assert asked == [{104, 144}] * 2
+
+
+def test_spawns_and_escapes_are_recorded(w):
+    import json
+    w.spawns = {(10, 3): "紫"}
+    run(w)
+    rows = [json.loads(line) for line in open(w.tmp / "logs" / "spawn_events.jsonl", encoding="utf-8")]
+    assert [(r["图"], r["点"], r["颜色"]) for r in rows] == [(10, 3, "紫")] and rows[0]["几秒后"] >= 4.85

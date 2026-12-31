@@ -6,7 +6,9 @@ from pilot.see.probes import match, mean_rgb, near, px
 ONE_OK = DIALOG_1AND1_CONFIRM = (600, 440)
 TWO_OK, TWO_CANCEL = (517, 437), (683, 437)
 TWO2_OK, TWO2_CANCEL = (512, 442), (693, 442)
+TWO_LOW_OK, TWO_LOW_CANCEL = (498, 476), (689, 476)      # 高一点的左右框，按钮低 36 像素（苏克兑换次数）
 TALL_OK = (600, 488)
+TWO_KINDS = ("two", "two2", "two_low")
 INVITE_CANCEL = (698, 442)
 INVITE_EDGE = (450, 435, 455, 447)       # 邀请框的左按钮比「确认」靠左 12 像素，这里是按钮；别的框这里是白底
 VICTORY_CONFIRM = (597, 450)
@@ -17,7 +19,7 @@ DIALOG_1AND1_BODY = ((532, 404), (657, 404), (532, 462), (657, 462))     # 框�
 PERSON_PANEL_PROBES = (
     ((722, 157), (27, 126, 226)),    # 关闭按钮外圈蓝
     ((700, 215), (255, 255, 255)),   # 昵称区白底
-    ((560, 278), (22, 86, 133)),     # 「称号」深蓝条
+    ((560, 278), (26, 103, 158)),    # 「称号」深蓝条
     ((470, 380), (255, 255, 255)),   # 战绩白底
 )
 VICTORY_FRAME_PROBES = (((450, 380), (200, 243, 255)), ((750, 380), (200, 243, 255)),
@@ -57,17 +59,46 @@ def two2_btn(a) -> bool:
     return bool(white_between and blue(478, 548) and blue(658, 728))
 
 
+def two_low_btn(a) -> bool:
+    """高一点的左右框：白底，按钮在 y=476，中间没有按钮。"""
+    def blue(x0, x1):
+        p = a[464:488, x0:x1]
+        return float(((p[..., 2] > 150) & (p[..., 2] - p[..., 0] > 60)).mean())
+
+    return bool(_white_body(a) and blue(470, 540) > 0.35 and blue(660, 730) > 0.3 and blue(575, 625) < 0.1)
+
+
+def two_xy(kind: str, confirm: bool = True) -> Tuple[int, int]:
+    """左右框该点哪：确认在左，取消在右。"""
+    return {"two": (TWO_OK, TWO_CANCEL), "two2": (TWO2_OK, TWO2_CANCEL),
+            "two_low": (TWO_LOW_OK, TWO_LOW_CANCEL)}[kind][0 if confirm else 1]
+
+
+def _white_body(a) -> bool:
+    return bool((a[285:300, 440:760].min(2) > 235).mean() >= 0.8)
+
+
+def unknown_box(a) -> bool:
+    """有白底蓝按钮的框，但不是认识的那几种。只用来存图，不点。"""
+    if not _white_body(a) or classify(a)[0]:
+        return False
+    p = a[425:490, 440:760]
+    return bool(((p[..., 2] > 200) & (p[..., 0] < 140)).mean() > 0.03)
+
+
 def invite_open(a) -> bool:
     """别的玩家发来的邀请（接受、取消）。"""
     return two2_btn(a) and not near(mean_rgb(a, INVITE_EDGE), (255, 255, 255), 30)
 
 
 def dialog_kind(a) -> Optional[str]:
-    """'two'、'two2' 左右两个按钮；'invite' 玩家邀请；'one' 中间一个确认；'tall' 长条奖励清单；None 没有框。"""
+    """'two'、'two2'、'two_low' 左右两个按钮（TWO_KINDS，点哪看 two_xy）；'invite' 玩家邀请；'one' 中间一个确认；'tall' 长条奖励清单；None 没有框。"""
     if two_btn(a):
         return "two"
     if two2_btn(a):
         return "invite" if invite_open(a) else "two2"
+    if two_low_btn(a):
+        return "two_low"
     if dlg(a):
         return "one"
     if match(a, "dlg_tall_ok.png", 560, 472, 12):
@@ -117,5 +148,5 @@ def classify(a) -> Tuple[Optional[str], Optional[Tuple[int, int]]]:
         return "胜利结算", VICTORY_CONFIRM
     if person_panel_open(a):
         return "人物面板", PERSON_PANEL_CLOSE
-    return {"two": ("两按钮", None), "two2": ("两按钮", None), "one": ("1and1", ONE_OK),
+    return {"two": ("两按钮", None), "two2": ("两按钮", None), "two_low": ("两按钮", None), "one": ("1and1", ONE_OK),
             "invite": ("邀请", INVITE_CANCEL), "tall": ("长条奖励", TALL_OK)}.get(dialog_kind(a), (None, None))

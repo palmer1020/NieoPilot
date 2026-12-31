@@ -1,6 +1,7 @@
 """仓库、背包二还原、悬停和打字。"""
 import types
 
+import numpy as np
 import pytest
 
 from pilot.act import hands, storage
@@ -27,6 +28,15 @@ def test_first_page_stops_when_number_stops_changing(game, monkeypatch):
     paint()
     game.on_click = prev
     assert storage.sto_first_page() and page == [1]
+
+
+def test_storage_open_by_panel_color():
+    """不靠小图：面板底色都在才算开着，少一处就不算。"""
+    a = np.zeros((700, 1200, 3), int)
+    for (x, y), color in storage.PANEL.items():
+        assert not storage.storage_open(a)
+        a[y - 5:y + 6, x - 5:x + 6] = color
+    assert storage.storage_open(a)
 
 
 def test_close_storage_until_really_closed(monkeypatch):

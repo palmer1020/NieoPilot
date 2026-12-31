@@ -9,6 +9,7 @@ import time
 import numpy as np
 
 from pilot.act import screen as S
+from pilot.act.dialogs import dialog_guard
 from pilot.base import accounts
 from pilot.modes import wild_maps as W
 from pilot.modes import wild_travel
@@ -51,6 +52,11 @@ def add(spots: list, c: str, x: int, y: int) -> None:
 
 def find_spots(lp, mid: int, n: int = 20) -> list:
     """进出 n 次，返回找到的点，次数多的在前。"""
+    with dialog_guard():
+        return _find(lp, mid, n)
+
+
+def _find(lp, mid: int, n: int) -> list:
     spots, side = [], W.backup(mid)
     if side is None or not wild_travel.goto_home(mid):
         lp.say(f"map{mid} 走不到，或没有备用图")

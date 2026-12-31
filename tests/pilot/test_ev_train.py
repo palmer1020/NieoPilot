@@ -1,9 +1,11 @@
 """学习力：认数字、算场次、刷的流程。"""
 from types import SimpleNamespace
 
+import datetime as dt
 import numpy as np
 import pytest
 
+from pilot.base.clock import BEIJING
 from pilot.act import screen
 from pilot.modes import ev_plan as P
 from pilot.modes import ev_train as T
@@ -88,8 +90,11 @@ def sim(monkeypatch):
     for name in ("say", "save", "map_ready", "handle_dialogs"):
         monkeypatch.setitem(vars(shared), name, lambda *a, **k: None)
     monkeypatch.setitem(vars(shared), "last_map", lambda: 485)
+    for name in ("kicked", "nier_restart_due"):
+        monkeypatch.setitem(vars(shared), name, lambda: False)
     monkeypatch.setattr(T, "check_stop", lambda where="": None)
     monkeypatch.setattr(T, "soft_stop_requested", lambda: False)
+    monkeypatch.setattr(T.Trainer, "back", lambda self: T.prep())
     monkeypatch.setattr(T, "prep", lambda slot=1, heal=True: {"id": s["id"], "ev": dict(s["ev"]), "spares": []})
 
     def one(self, kind, stat, spares):
@@ -120,11 +125,42 @@ def test_undeclared_double_stops_after_one(sim):
     assert len(sim["fights"]) == 1
 
 
-def test_no_power_stops_after_one(sim):
+def test_no_power_waits_then_goes_on(sim, monkeypatch):
+    sim.update(power=False, double=2)
+    monkeypatch.setattr(T, "wait_power", lambda: sim.update(power=True, double=2) or True)
+    t = T.Trainer({"atk": 36}, left=2)
+    assert t.run(1) and sim["ev"]["atk"] == 36 and len(sim["fights"]) == 3
+
+
+def test_soft_stop_while_waiting(sim, monkeypatch):
     sim["power"] = False
+    monkeypatch.setattr(T, "wait_power", lambda: False)
+    assert T.Trainer({"atk": 252}).run(1) is False
+
+
+def test_waits_for_five_past_six(monkeypatch):
+    now = [dt.datetime(2027, 1, 5, 21, 0, tzinfo=BEIJING)]
+    monkeypatch.setattr(T, "beijing_now", lambda: now[0])
+    monkeypatch.setattr(T, "check_stop", lambda where="": None)
+    monkeypatch.setattr(T, "soft_stop_requested", lambda: False)
+    for name in ("say", "save"):
+        monkeypatch.setitem(vars(shared), name, lambda *a, **k: None)
+
+    class Clock:
+        @staticmethod
+        def sleep(s):
+            now[0] += dt.timedelta(seconds=s)
+    monkeypatch.setattr(T, "time", Clock)
+    assert T.wait_power()
+    assert now[0] == dt.datetime(2027, 1, 6, 6, 5, tzinfo=BEIJING)
+
+
+def test_no_power_after_waiting_stops(sim, monkeypatch):
+    sim["power"] = False
+    monkeypatch.setattr(T, "wait_power", lambda: True)
     with pytest.raises(T.Halt, match="没电"):
         T.Trainer({"atk": 252}).run(1)
-    assert len(sim["fights"]) == 1
+    assert len(sim["fights"]) == 2
 
 
 def test_never_clears(sim):

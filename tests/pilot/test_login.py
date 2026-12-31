@@ -119,9 +119,41 @@ def test_server_down_does_not_restart_again(game, images, page):
 def test_reconnect_order(monkeypatch):
     did = []
     monkeypatch.setattr(login, "refresh_to_shield", lambda: did.append("刷新") or True)
-    monkeypatch.setattr(login, "prep_pets", lambda **k: did.append(("背包", k["follow"])) or True)
+    monkeypatch.setattr(login, "check_bags", lambda **k: did.append(("背包", k["follow"])) or True)
     assert login.reconnect(after_follow=lambda: did.append("计时"))
     assert did == ["刷新", ("背包", "鱼龙王"), "计时"]
     did.clear()
+    assert login.mode_start()
+    assert did == ["刷新", ("背包", "鱼龙王")]
+    did.clear()
     assert not login.reconnect(check=lambda: "缺东西", tries=2)
     assert did == ["刷新", "刷新"]
+
+
+def test_password_page_goes_back(game, images, monkeypatch):
+    """停在账号密码页：点「返回」回到开始页再走，不输密码。"""
+    fake = FakeLogin(game)
+    fake.page = "密码"
+    fake.draw()
+    press = game.on_click
+
+    def click(x, y):
+        if fake.page == "密码" and (x, y) == login.LOGIN_BACK:
+            fake.page = "开始"
+        press(x, y)
+
+    game.on_click = click
+    pick = login._pick_account
+    monkeypatch.setattr(login, "_pick_account", lambda: pick(to=1.0))
+    assert login.login_only()
+    assert login.LOGIN_BACK in game.clicks
+
+
+def test_back_online_only_when_kicked(game, monkeypatch):
+    did = []
+    monkeypatch.setattr(login, "reconnect", lambda **kw: did.append(kw) or True)
+    game.enter_map(5)
+    assert login.back_online(lead=None) and did == []
+    game.log.feed("resource/login/Login.swf")
+    assert login.kicked()
+    assert login.back_online(lead=None) and did == [{"lead": None}]

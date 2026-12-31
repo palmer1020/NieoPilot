@@ -1,4 +1,5 @@
 """日常：顺序、跳过、续跑、不该点的时候不点。不碰游戏，画面用假的。"""
+import contextlib
 import json
 import os
 import types
@@ -71,9 +72,10 @@ def ui(monkeypatch):
     fakes = dict(click=click, wait=wait, grab=lambda: s.frame, say=lambda *a: s.says.append(" ".join(map(str, a))),
                  save=lambda name, a=None: s.saves.append(name) or name, dlg=lambda a: s.box is not None,
                  two_btn=lambda a: s.box == "two", handle_dialogs=handle, clear_dialogs=clear, last_map=lambda: 1,
-                 nier_restart_due=lambda: False, prep_pets=lambda **kw: s.preps.append(kw) or True)
+                 nier_restart_due=lambda: False, kicked=lambda: False, prep_pets=lambda **kw: s.preps.append(kw) or True)
     for name, f in fakes.items():
         fake(monkeypatch, name, f)
+    fake(monkeypatch, "dialog_guard", lambda: contextlib.nullcontext(types.SimpleNamespace(stuck="")))
     monkeypatch.setitem(dailies.BAG, "ready", None)
     monkeypatch.setitem(dailies.BAG, "opens", 0)
     monkeypatch.delenv("NIEO_NO_RELEASE", raising=False)
@@ -142,6 +144,28 @@ def test_six_am_relogin_failure_stops(ui, steps, monkeypatch):
     assert ran == []
 
 
+def test_kicked_in_the_middle_redoes_that_step(ui, steps, monkeypatch):
+    ran, results = steps
+    online = [True]
+    results.update(kloss=False)
+    fake(monkeypatch, "kicked", lambda: not online[0])
+    real = dailies._run_step
+
+    def step(name, f, release):
+        if name == "kloss" and ran.count("kloss") == 0:
+            online[0] = False
+        return real(name, f, release)
+    monkeypatch.setattr(dailies, "_run_step", step)
+
+    def relogin(timers):
+        online[0] = results["kloss"] = True
+        ran.append("重登")
+        return True
+    monkeypatch.setattr(dailies, "a_relogin", relogin)
+    assert dailies.run("summon", "ocean") is True
+    assert ran == ["summon", "kloss", "重登", "kloss", "ocean"]
+
+
 def test_release_can_be_switched_off(ui, steps, monkeypatch):
     ran, _ = steps
     monkeypatch.setitem(release.DATA, "大号可以放生", True)
@@ -162,18 +186,20 @@ def test_bad_range_runs_nothing(ui, steps):
 # ---------- 背包 ----------
 
 def test_yilu_prep_shares_the_follow_opening(ui, monkeypatch):
+    opening = []
+    monkeypatch.setitem(vars(shared), "check_bags", lambda **kw: opening.append(kw) or True)
     monkeypatch.setattr(dailies, "instance", lambda: "main")
     assert dailies.a_follow()
-    assert ui.preps[0]["lead"] == "斯特尔" and ui.preps[0]["follow"] == "鱼龙王"
-    assert dailies.prep_for("依卢") and len(ui.preps) == 1
-    assert dailies.prep_for("依卢") and len(ui.preps) == 2      # 只省一次
+    assert opening[0]["bag2"] and opening[0]["heal"] == ["斯特尔", "吉米丽娅", "该隐"]
+    assert opening[0]["repair"] is shared.reset_bag2
+    assert dailies.prep_for("依卢") and not ui.preps
+    assert dailies.prep_for("依卢") and len(ui.preps) == 1      # 只省一次
 
 
-def test_alt_only_sets_follow(ui, monkeypatch):
+def test_alt_has_no_yilu_ready(ui, monkeypatch):
+    monkeypatch.setitem(vars(shared), "check_bags", lambda **kw: True)
     monkeypatch.setattr(dailies, "instance", lambda: "alt")
-    assert dailies.a_follow()
-    assert ui.preps == [{"bag": 1, "follow": "鱼龙王"}]
-    assert dailies.BAG["ready"] is None
+    assert dailies.a_follow() and dailies.BAG["ready"] is None
 
 
 def test_lanlan_win_prep_covers_tower_until_bag_changes(ui):
@@ -201,11 +227,11 @@ def test_resource_already_mined_today_counts_as_done(ui, monkeypatch):
     assert dailies.TWO_OK not in ui.clicks
 
 
-def test_resource_clicks_once_unless_spam(ui):
-    assert not dailies.resource(100, 200, "矿", to=5)
+def test_resource_keeps_clicking_until_a_box(ui):
+    assert not dailies.resource(100, 200, "矿", to=5, spam=0)
     assert ui.clicks == [(100, 200)]
     ui.clicks.clear()
-    assert not dailies.resource(100, 200, "矿", to=5, spam=0.3)
+    assert not dailies.resource(100, 200, "矿", to=5)
     assert len(ui.clicks) > 5 and set(ui.clicks) == {(100, 200)}
 
 

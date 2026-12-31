@@ -59,3 +59,17 @@ def draw_two2(game, invite=False):
     left, right = (447, 645) if invite else (459, 640)
     for x in (left, right):
         game.paint((x, 415, x + 108, 465), (60, 140, 220))
+
+
+def draw_two_low(game):
+    """苏克兑换次数那种高一点的左右框。"""
+    game.paint((400, 250, 800, 520), (255, 255, 255))
+    for x in (450, 640):
+        game.paint((x, 460, x + 98, 492), (60, 140, 220))
+
+
+def draw_person(game):
+    """2.1.1 的人物资料面板，颜色取自真画面。"""
+    for (x, y), rgb in (((722, 157), (27, 126, 226)), ((700, 215), (255, 255, 255)),
+                        ((560, 278), (26, 103, 158)), ((470, 380), (255, 255, 255))):
+        game.paint((x - 5, y - 5, x + 5, y + 5), rgb)

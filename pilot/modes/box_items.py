@@ -19,12 +19,12 @@ from pilot.base.config import DATA_DIR, ROOT
 from pilot.base.stop import Stopped, check_stop
 from pilot.base.store import read_json, write_json
 from pilot.modes import shared as D
+from pilot.see.dialogs import TWO_KINDS, two_xy
 
 with open(os.path.join(DATA_DIR, "weekly.json"), encoding="utf-8") as _f:
     _ALL = json.load(_f)
 BOX, BAG = _ALL["储存箱"], _ALL["精灵包道具页"]
 PANEL = tuple(BOX["面板"])
-TWO_KINDS = tuple(BOX["使用确认"])
 TPL_DIR = os.path.join(DATA_DIR, "templates")
 SAMPLES = os.path.join(ROOT, "logs", "box_digits")
 TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
@@ -251,10 +251,10 @@ def use_fudai(max_n: int = 4, dry: bool = False, on_used=None) -> int:
             break
         kind = D.dialog_kind(a)
         if dry:
-            D.click(*BOX["使用取消"][kind])
+            D.click(*two_xy(kind, confirm=False))
             D.say("找到福袋，确认框正常；只看，已取消")
             break
-        D.click(*BOX["使用确认"][kind])
+        D.click(*two_xy(kind))
         if D.wait(lambda s: D.dialog_kind(s) == "one", 4) is None:
             D.save("fudai_no_result")
             D.say("点了使用没看到结果框，停下")
@@ -362,10 +362,10 @@ def use_all(name: str = "能量吸收器", limit: int = 60, dry: bool = False) -
         kind = D.dialog_kind(a)
         if dry:
             D.save("item_confirm", a)
-            D.click(*BOX["使用取消"][kind])
+            D.click(*two_xy(kind, confirm=False))
             time.sleep(0.6)
             break
-        D.click(*BOX["使用确认"][kind])
+        D.click(*two_xy(kind))
         if D.wait(lambda s: D.dialog_kind(s) not in TWO_KINDS, 3) is None:
             D.save("item_confirm_stuck")
             err = "确认框没关"

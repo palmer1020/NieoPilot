@@ -181,11 +181,6 @@ def open_type(t: str):
     return False
 
 
-def follow_only() -> bool:
-    """只设鱼龙王跟随（背包一）。"""
-    return bool(D.prep_pets(bag=1, follow="鱼龙王"))
-
-
 def ready_to_fight() -> bool:
     """到 111，背包二诺姆首发。"""
     return goto_cup_map() and bool(D.prep_pets(bag=2, lead="诺姆"))
@@ -205,7 +200,7 @@ def run(test_escape: bool = False, max_battles=None, max_recover: int = 5, max_s
     D.say(f"大师杯：{week_start()} 这周已胜 {wins()}，还差 {remaining()}")
     if not remaining():
         return True
-    if not (follow_only() and ready_to_fight()) and not recover("开局"):
+    if not (D.mode_start(bag2=True, repair=D.reset_bag2) and ready_to_fight()) and not recover("开局"):
         return False
     n = rec = restarts = 0
     while remaining() and (max_battles is None or n < max_battles):
@@ -213,9 +208,9 @@ def run(test_escape: bool = False, max_battles=None, max_recover: int = 5, max_s
         if soft_stop_requested() or time.time() > end:
             D.say("大师杯：到时间或要求停，不再开下一场")
             break
-        if D.nier_restart_due():
+        if D.nier_restart_due() or D.kicked():
             restarts += 1
-            if restarts > 3 or not recover("过了6点"):
+            if restarts > 3 or not recover("过了6点或断线"):
                 return False
             continue                    # 跨周一时要重新看还差哪些
         t, ws = next(iter(remaining())), week_start()
@@ -248,13 +243,11 @@ def run(test_escape: bool = False, max_battles=None, max_recover: int = 5, max_s
 
 
 def week_session(max_s: float = WEEK_S) -> dict:
-    """打一段时间，最后切回背包一并让鱼龙王跟随。返回 {"won": 这次赢了几场, "left": 这周还差几场}。"""
+    """打一段时间。打完不切背包（用户定），下一个模式开局会切回背包一。返回 {"won": 这次赢了几场, "left": 这周还差几场}。"""
     ws = week_start()
     before = sum(wins(ws).values())
     ok = run(max_s=max_s)
     out = {"won": sum(wins(ws).values()) - before, "left": sum(remaining().values())}
-    if not follow_only():
-        D.save("cup_follow_fail")
     line = {"time": beijing_now().astimezone(BEIJING).isoformat(timespec="seconds"), "week": ws.isoformat(),
             "ok": ok, **out}
     os.makedirs(LOG_DIR, exist_ok=True)

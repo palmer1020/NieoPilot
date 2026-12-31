@@ -88,12 +88,13 @@ def a_refresh() -> bool:
 
 
 def a_follow() -> bool:
-    """开局一次：鱼龙王身边跟随，整个日常有效。大号同一次开背包顺便备好依卢。"""
-    if instance() != "main":
-        return prep(bag=1, follow="鱼龙王")
-    if not prep(**DATA["准备"]["依卢"], follow="鱼龙王"):
+    """开局一次：核对背包二和背包一，跟随，整个日常有效。大号同一次开背包顺便备好依卢；背包二不对就重新放。"""
+    BAG["ready"] = None
+    BAG["opens"] += 1
+    if not D.check_bags(heal=DATA["准备"]["依卢"]["heal"], bag2=True, repair=D.reset_bag2):
         return False
-    BAG["ready"] = "依卢"
+    if instance() == "main":
+        BAG["ready"] = "依卢"
     return True
 
 
@@ -114,11 +115,26 @@ def once_daily(a) -> bool:
     return any(find_tpl(a, name, region) for name in ("res_once_daily.png", "max_reached_text.png"))
 
 
-def resource(x, y, name: str, to: float = 15, spam: float = 0.0) -> bool:
-    """采一个资源点：点它 → 两按钮框左确认 → 结果框确认。今天采过也算完成。
+def poke(x, y, seen, to: float, every: float = 0.3):
+    """一直点同一个点，直到 seen(画面) 成立。返回那一帧，没等到是 None。"""
+    end, clicked = time.time() + to, 0.0
+    while time.time() < end:
+        check_stop()
+        a = D.grab()
+        if seen(a):
+            return a
+        if time.time() - clicked >= every:
+            D.click(x, y)
+            clicked = time.time()
+        time.sleep(0.1)
+    return None
 
-    先弹单按钮说明框的（如 34 藤结晶）点掉继续等。
-    默认只点一次：人物被别的点击带走会弹「随便走动是无法挖到…」。spam > 0 时每隔 spam 秒再点同一个点，直到出框。
+
+@D.guard_paused()
+def resource(x, y, name: str, to: float = 15, spam: float = 0.3) -> bool:
+    """采一个资源点：连点它直到出框 → 两按钮框左确认 → 结果框确认。今天采过也算完成。
+
+    先弹单按钮说明框的（如 34 藤结晶）点掉继续等，出过框就不再点它。spam 是隔几秒点一下，0 = 只点一次。
     """
     D.click(x, y)
     end, clicked, boxes = time.time() + to, time.time(), 0
@@ -193,6 +209,7 @@ def _bee_claim() -> None:
         monthly.note_fail("bee", "点了以后「未领取」那行没变")
 
 
+@D.guard_paused()
 def a_signin() -> bool:
     """每日签到：右上日历 → 我要签到 → 清框 → 小蜜蜂 → 关闭。"""
     c = DATA["签到"]
@@ -221,6 +238,7 @@ def camp_taken(a, x: int) -> bool:
     return int(orange.sum()) >= c["已领最少像素"]
 
 
+@D.guard_paused()
 def a_camp() -> bool:
     """精灵训练营：接第 4、5、6 个任务，接过的跳过。"""
     c = DATA["训练营"]
@@ -245,8 +263,8 @@ def a_camp() -> bool:
 
 
 def summon_white(a) -> bool:
-    """超能NoNo 面板的白色「召唤」按钮出来了。"""
-    return all(a[y:y + 6, x:x + 6].min() >= 245 for x, y in DATA["超能NoNo"]["白探针"])
+    """超能NoNo 面板的白色「召唤」按钮出来了。2.1.1 的按钮上沿偏灰，实测 (211,237,236)。"""
+    return all(a[y:y + 6, x:x + 6].min() >= 205 for x, y in DATA["超能NoNo"]["白探针"])
 
 
 def _nono_renew() -> None:
@@ -295,7 +313,7 @@ def a_kloss() -> bool:
     if not D.goto_planet("新地图.帕诺星系.克洛斯星", 10):
         return False
     D.map_ready()
-    ok = ore(10, "黄晶矿", to=25, spam=0.3)
+    ok = ore(10, "黄晶矿", to=25)
     r = D.reader()
     if not (D.xxabb(pt(10, "B"), done=D.map_arrived(11, r), to=22, gap=0.12) or r.wait_map(11, 8)):
         D.save("kloss_no11")
@@ -347,6 +365,7 @@ def _stain_or_box(a) -> bool:
     return D.dlg(a) or not D.map_probe("污渍1", 22, a=a)
 
 
+@D.guard_paused()
 def a_yiyou() -> bool:
     """22 伊优的环保宣言：点罐身出工具箱 → 补丁放到罐顶 → 吸尘器吸两坨绿污 → 清奖励框。"""
     c = DATA["伊优"]
@@ -387,6 +406,7 @@ def a_yiyou() -> bool:
     return bool(n)
 
 
+@D.guard_paused()
 def _lift_stone() -> bool:
     """15 练功石：出游戏说明 → 确认 → 连点「鼓励」28 秒 → 出奖励框。"""
     c = DATA["练功石"]
@@ -439,7 +459,7 @@ def a_twins() -> bool:
         D.say("46 → 49 没进去")
         return False
     D.map_ready()
-    return ore(49, "电能石", to=20, spam=0.3) and ok
+    return ore(49, "电能石", to=20) and ok
 
 
 def a_helka() -> bool:
@@ -472,25 +492,26 @@ def a_yunxiao() -> bool:
         D.save("yx_no_walk")
         D.say("25：人没走上坡")
         return False
-    return ore(25, "甲烷", to=25, spam=0.3)
+    return ore(25, "甲烷", to=25)
 
 
+@D.guard_paused()
 def _mud_to_56() -> bool:
     """55 泥潭：两按钮左确认、单按钮确认，直到进 56。"""
     r = D.reader()
-    D.click(*pt(55, "泥潭"))
-    end = time.time() + 25
+    end, clicked, boxes = time.time() + 25, 0.0, 0
     while time.time() < end:
         check_stop("55 泥潭")
         if r.poll_map() == 56:
             return True
         a = D.grab()
-        if D.two_btn(a):
-            D.click(*TWO_OK)
+        if D.two_btn(a) or D.dlg(a):
+            boxes += 1
+            D.click(*(TWO_OK if D.two_btn(a) else ONE_OK))
             time.sleep(0.8)
-        elif D.dlg(a):
-            D.click(*ONE_OK)
-            time.sleep(0.8)
+        elif not boxes and time.time() - clicked >= 0.3:
+            D.click(*pt(55, "泥潭"))
+            clicked = time.time()
         time.sleep(0.1)
     D.save("l55_no56")
     D.say("55 泥潭没进 56")
@@ -507,8 +528,13 @@ def a_luxio() -> bool:
     if not (go(54, 55) and _mud_to_56()):
         return False
     D.map_ready()
-    D.click(*pt(56, "珊瑚"))
-    if D.wait(D.dlg, 15) is None:
+    return _coral() and ok
+
+
+@D.guard_paused()
+def _coral() -> bool:
+    """56 希欧珊瑚：连点到出框 → 等奖励框。"""
+    if poke(*pt(56, "珊瑚"), D.dlg, 15) is None:
         D.save("l56_none")
         D.say("56 点珊瑚没出框")
         return False
@@ -519,11 +545,12 @@ def a_luxio() -> bool:
     D.say(f"56 希欧珊瑚奖励框 {n} 个")
     if not n:
         D.save("l56_no_reward")
-    return bool(n and ok)
+    return bool(n)
 
 
 # ---------- 其它星系和飞船 ----------
 
+@D.guard_paused()
 def pray_arrows(need: int = 4, max_clicks=None) -> bool:
     """339 遗忘领域：三个箭头轮流点，拿够 need 个「放入储存箱」的奖励就停。
 
@@ -560,6 +587,7 @@ def a_karan() -> bool:
     return bool(D.goto_planet("新地图.卡兰星系.普雷空间站", 333) and go(333, 339) and pray_arrows() and ok)
 
 
+@D.guard_paused()
 def ship_room(key: str, target: int, name: str) -> bool:
     """尼尔号舱室：进图 → 点一次 → 奖励框。"""
     if not D.goto_planet(key, target):
@@ -617,6 +645,7 @@ def _close_box() -> None:
     time.sleep(0.5)
 
 
+@D.guard_paused()
 def read_box_beans() -> tuple:
     """读储存箱左下角的赛尔豆数。返回 (数 或 None, 截图)；读两次一致才算。"""
     from pilot.modes.weekly import read_digits
@@ -638,6 +667,7 @@ def read_box_beans() -> tuple:
     return n, shot
 
 
+@D.guard_paused()
 def scan_invincible_capsule(close: bool = True) -> tuple:
     """储存箱第 2 个标签第 1 页有没有无敌精灵胶囊。返回 (True/False/None 看不出来, 截图)。"""
     icon, c = "wudi_capsule_icon.png", DATA["储存箱"]
@@ -664,7 +694,8 @@ def _other(module: str, func: str):
     def step(**kw):
         import importlib
 
-        return getattr(importlib.import_module(f"pilot.modes.{module}"), func)(**kw)
+        with D.guard_paused():          # 对战、放生、小游戏都自己看框
+            return getattr(importlib.import_module(f"pilot.modes.{module}"), func)(**kw)
     step.__name__ = func
     return step
 
@@ -672,7 +703,8 @@ def _other(module: str, func: str):
 def a_timers() -> bool:
     from pilot.modes.timers import run_if_due
 
-    return run_if_due(D.say) is not False
+    with D.guard_paused():
+        return run_if_due(D.say) is not False
 
 
 STEPS = [
@@ -696,6 +728,45 @@ def _run_step(name: str, step, release: bool) -> bool:
         return False
 
 
+def _cut_off(guard) -> str:
+    """中途断了的原因：被踢回登录页，或者一个框怎么点都在。没断是空串。"""
+    return "回到了登录页" if D.kicked() else f"{guard.stuck}点不掉" if guard.stuck else ""
+
+
+def _run_steps(steps, guard, timers: bool, release: bool):
+    """一块一块跑，断了就重新登录、从断的那块接着。返回失败的块；没法接着跑返回 None。"""
+    failed = []
+    for name, step in steps:
+        for again in (False, True):
+            check_stop(name)
+            why = "" if name == "refresh" else "过了北京 06:00" if D.nier_restart_due() else _cut_off(guard)
+            if why:
+                D.save("daily_cut_off")
+                D.say(f"{why}，重新登录后接着 {name}")
+                with D.guard_paused():
+                    ok = a_relogin(timers)
+                guard.stuck = ""
+                if not ok:
+                    D.save("fail_relogin")
+                    D.say("重新登录失败，停")
+                    return None
+            D.say(f"===== {name} =====")
+            ok = _run_step(name, step, release)
+            if ok or again or name == "refresh" or not _cut_off(guard):
+                break
+            D.say(f"{name} 做到一半断了，这块重做")
+        if ok:
+            continue
+        D.save(f"fail_{name}")
+        if name in ("refresh", "follow"):
+            D.say(f"{name} 失败，停在这里")
+            return None
+        D.say(f"{name} 失败，跳过，接着下一块")
+        failed.append(name)
+        D.clear_dialogs(quiet=0.8)
+    return failed
+
+
 def run(start: str = "refresh", until: str = "cdk", release=None) -> bool:
     """从 start 跑到 until（两头都含）。返回 True = 走完了（中间可以有跳过的块），False = 半路停下。
 
@@ -710,26 +781,11 @@ def run(start: str = "refresh", until: str = "cdk", release=None) -> bool:
         D.say(f"没有这一段：{start} → {until}。可用：{' '.join(names)}")
         return False
     timers = not start.startswith("yilu")      # 单独跑依卢时不插计时任务
-    failed = []
     BAG.update(ready=None, opens=0)
-    for name, step in STEPS[names.index(start):names.index(until) + 1]:
-        check_stop(name)
-        D.say(f"===== {name} =====")
-        if name != "refresh" and D.nier_restart_due():
-            D.say("过了北京 06:00，重新登录后接着这一块")
-            if not a_relogin(timers):
-                D.save("fail_relogin")
-                D.say("06:00 重新登录失败，停")
-                return False
-        if _run_step(name, step, release):
-            continue
-        D.save(f"fail_{name}")
-        if name in ("refresh", "follow"):
-            D.say(f"{name} 失败，停在这里")
-            return False
-        D.say(f"{name} 失败，跳过，接着下一块")
-        failed.append(name)
-        D.clear_dialogs(quiet=0.8)
+    with D.dialog_guard() as guard:
+        failed = _run_steps(STEPS[names.index(start):names.index(until) + 1], guard, timers, release)
+    if failed is None:
+        return False
     D.say("完成，地图", D.last_map(), "；失败/跳过：", " ".join(failed) or "无", f"；背包共打开 {BAG['opens']} 次")
     return True
 

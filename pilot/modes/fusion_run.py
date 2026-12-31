@@ -12,7 +12,6 @@
 → 一对对融，失败的同一对再融一次 → 剩下的放回仓库，大号把背包二取回来。
 换组规则（用户 12-26）：珠子不孵开不知道特性，所以一组缺几种就最多出几颗粉珠，最多 4 颗，满了换下一组。
 """
-import json
 import os
 import sys
 import time
@@ -25,8 +24,8 @@ from pilot.modes import fusion_level as F
 from pilot.modes import shared as D
 from pilot.modes import timers as T
 from pilot.modes.bag_two import take_pets
-from pilot.modes.release import CONFIRM, TWO_KINDS
 from pilot.see.colors import PET_COLORS, avatar_counts
+from pilot.see.dialogs import TWO_KINDS, two_xy
 
 RECIPES, GROUPS, POD = F.FUSION["配方"], F.FUSION["特性组"], F.FUSION["转生仓"]
 TRAITS = F.FUSION["特性清单"]
@@ -228,7 +227,7 @@ def fuse_once(recipe: str, trait: str):
         D.click(*POD["结果确认"])
         D.say(f"「{trait}」的材料不够")
         return "缺材料"
-    D.click(*CONFIRM[kind])
+    D.click(*two_xy(kind))
     if D.wait(lambda q: D.dialog_kind(q) not in TWO_KINDS, 4) is None:
         D.save("fuse_cost_stuck")
         return None
@@ -305,11 +304,11 @@ def fill_bag(recipe: str, n: int) -> int:
 
 
 def restore() -> bool:
-    """剩下的放回仓库；大号把背包二的 6 只取回来，再切回背包一跟随。"""
-    ok = D.bag2_open() and D.bag2_empty_all()
+    """剩下的放回仓库；大号把背包二的 6 只取回来，再切回背包一。跟随开局设过，不再点。"""
     if instance() == "main":
-        ok = ok and D.restore_bag2()
-        ok = D.follow_fish() and ok
+        ok = D.reset_bag2()
+        return D.prep_pets(bag=1) and ok
+    ok = D.bag2_open() and D.bag2_empty_all()
     return D.close_bag() and ok
 
 
@@ -323,6 +322,8 @@ def run(recipe: str, pairs: int = MAX_PAIRS, go: bool = False) -> bool:
     if next_trait(recipe, st) is None:
         D.say("每组的粉珠都够了，先孵开看特性")
         return True
+    if not D.mode_start():
+        return False
     results = []
     try:
         for _ in range(fill_bag(recipe, pairs)):
@@ -348,9 +349,12 @@ def run(recipe: str, pairs: int = MAX_PAIRS, go: bool = False) -> bool:
 
 def _cleanup() -> None:
     """不管停在哪都收拾好：费用框点取消，结果框点确认，关转生仓，还原背包。"""
+    if not D.back_online(lead=None, follow=None):
+        D.say("回到了登录页，又登不上，背包没还原")
+        return
     kind = D.dialog_kind(D.grab())
     if kind in TWO_KINDS:
-        D.click(*release.CANCEL[kind])
+        D.click(*two_xy(kind, confirm=False))
         time.sleep(1)
     D.clear_dialogs(quiet=0.8)
     close_pod()
@@ -412,6 +416,8 @@ def main(argv=None) -> int:
         if cmd == "run":
             return 0 if run(recipe, int(rest[0]) if rest else MAX_PAIRS, go) else 1
         if cmd == "pink":
+            if T.pink_pending() and not D.mode_start():
+                return 1
             D.say(f"吸满 {absorb_pink()} 颗，还有 {T.pink_pending()} 颗")
             return 0 if T.pink_pending() == 0 else 1
         st = load_state(recipe)

@@ -37,10 +37,10 @@ class Box:
         self.clicks.append((x, y))
         if (x, y) == self.xy and self.fudai:
             self.kind = "two2"
-        elif [x, y] == B.BOX["使用确认"]["two2"] and self.kind == "two2":
+        elif (x, y) == B.two_xy("two2") and self.kind == "two2":
             self.fudai -= 1
             self.kind = "one" if self.result else None
-        elif [x, y] == B.BOX["使用取消"]["two2"]:
+        elif (x, y) == B.two_xy("two2", False):
             self.kind = None
 
 
@@ -96,7 +96,7 @@ def item_world(monkeypatch, n, kind="two2"):
         box.clicks.append((x, y))
         if (x, y) == (700, 200):
             box.kind = kind
-        elif [x, y] == B.BOX["使用确认"]["two2"] and box.kind:
+        elif (x, y) == B.two_xy("two2") and box.kind:
             state.left -= 1
             box.kind = None
     monkeypatch.setitem(vars(shared), "click", click)
