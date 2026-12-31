@@ -4,9 +4,10 @@ import sys
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import (
-    QApplication, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QTextEdit, QVBoxLayout, QWidget,
+    QApplication, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QTextEdit, QVBoxLayout, QWidget,
 )
 
+from pilot.base import config
 from pilot.base.game_log import GameLog
 from pilot.run import panel
 
@@ -71,6 +72,7 @@ class Panel(QWidget):
             r.clicked.connect(lambda _=False, inst=inst: self.pick(inst))
             row.addWidget(r)
         row.addStretch()
+        row.addWidget(self._button("📁 定位游戏", self.locate))
         return row
 
     def _bottom_row(self) -> QHBoxLayout:
@@ -100,6 +102,28 @@ class Panel(QWidget):
         self.game_log.start()
         self.lbl_said.setText("")
         self.refresh()
+
+    def locate(self) -> str:
+        """弹出选文件夹的框，选对了就记在本机。选错了说明原因再选，取消就算了。"""
+        try:
+            at, title = config.nieo_dir(), "选择 nieo 文件夹（里面有 NieoGame）"
+        except FileNotFoundError:
+            at, title = "", "没找到游戏，请选择 nieo 文件夹（里面有 NieoGame）"
+        while True:
+            picked = QFileDialog.getExistingDirectory(self, title, at)
+            if not picked:
+                return f"游戏位置没变：{at}" if at else "还没定位游戏，点「定位游戏」再选"
+            try:
+                return f"游戏位置已记下：{config.save_nieo_dir(picked)}"
+            except FileNotFoundError:
+                title = "刚才选的里面没有 NieoGame，请重新选 nieo 文件夹"
+
+    def locate_if_lost(self) -> None:
+        """刚打开时找不到游戏，就直接弹框让人选。"""
+        try:
+            config.nieo_dir()
+        except FileNotFoundError:
+            self.lbl_said.setText(self.locate())
 
     def clear_log(self) -> str:
         """只清界面上的，文件不动。"""
@@ -144,4 +168,5 @@ def show() -> None:
     app = QApplication(sys.argv)
     window = Panel()
     window.show()
+    QTimer.singleShot(0, window.locate_if_lost)
     app.exec()

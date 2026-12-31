@@ -57,3 +57,18 @@ def test_one_nieo_folder_decides_every_game_path(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "load_local", lambda: {"nieo": chosen})
     assert config.game_path() == os.path.join(chosen, "NieoGame", "Nieo.exe")
     assert config.resource_dir() == os.path.join(chosen, "NieoGame", "NieoData", "resource")
+
+
+def test_picked_folder_is_saved_and_the_rest_of_local_json_stays(tmp_path, monkeypatch):
+    game = tmp_path / "nieo" / "NieoGame"
+    game.mkdir(parents=True)
+    (game / "Nieo.exe").touch()
+    local = tmp_path / "local.json"
+    local.write_text('{"screens": {}}', encoding="utf-8")
+    monkeypatch.setattr(config, "LOCAL_FILE", str(local))
+    with pytest.raises(FileNotFoundError):
+        config.save_nieo_dir(str(tmp_path))
+    assert config.load_local(str(local)) == {"screens": {}}
+    for picked in (game, tmp_path / "nieo"):
+        assert config.save_nieo_dir(str(picked)) == str(tmp_path / "nieo")
+    assert config.load_local(str(local)) == {"screens": {}, "nieo": str(tmp_path / "nieo")}

@@ -5,6 +5,8 @@
 import json
 import os
 
+from pilot.base.store import write_json
+
 PILOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(PILOT_DIR)
 DATA_DIR = os.path.join(PILOT_DIR, "data")
@@ -35,6 +37,10 @@ def load_local(path: str = LOCAL_FILE) -> dict:
         return json.load(f)
 
 
+def _has_game(folder: str) -> bool:
+    return os.path.isfile(os.path.join(folder, "NieoGame", "Nieo.exe"))
+
+
 def nieo_dir(local=None, env=None, root: str = ROOT) -> str:
     """nieo 文件夹。local.json 写了 "nieo" 就只认它；没写就看 Pilot 是不是放在里面，再看默认安装位置。"""
     local = load_local() if local is None else local
@@ -44,9 +50,19 @@ def nieo_dir(local=None, env=None, root: str = ROOT) -> str:
     else:
         places = [os.path.dirname(root), os.path.join(env.get("LOCALAPPDATA", ""), "Programs", "nieo")]
     for place in places:
-        if os.path.isfile(os.path.join(place, "NieoGame", "Nieo.exe")):
+        if _has_game(place):
             return os.path.abspath(place)
-    raise FileNotFoundError(f"这里没有 NieoGame\\Nieo.exe：{'、'.join(places)}。请在 pilot/local.json 里写 nieo 文件夹的位置")
+    raise FileNotFoundError(f"这里没有 NieoGame\\Nieo.exe：{'、'.join(places)}。请在 pilot/local.json 里写 nieo 文件夹的位置，或在界面上点「定位游戏」")
+
+
+def save_nieo_dir(picked: str) -> str:
+    """把选好的文件夹记进 local.json，返回记下的位置。选到里面的 NieoGame 也行；里面没有游戏就抛错，不记。"""
+    for folder in (picked, os.path.dirname(picked)):
+        if _has_game(folder):
+            folder = os.path.abspath(folder)
+            write_json(LOCAL_FILE, {**load_local(LOCAL_FILE), "nieo": folder})
+            return folder
+    raise FileNotFoundError(f"{picked} 里没有 NieoGame\\Nieo.exe，请选装着 NieoGame 的那个文件夹")
 
 
 def game_path() -> str:
