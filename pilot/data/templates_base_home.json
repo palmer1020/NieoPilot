@@ -1,0 +1,8 @@
+{
+ "ys_x_btn.png": {"box": [874, 119, 924, 159], "画面": "元神选珠面板的右上角 X", "用在": "base_home.ys_panel"},
+ "yuanshen_bead_green.png": {"box": [283, 320, 363, 400], "画面": "元神选珠面板，第 1 格是绿暗紫珠的那一页（旧图约第 40 页）", "用在": "base_home.ys_beads"},
+ "yuanshen_bead_purple.png": {"box": [283, 320, 363, 400], "画面": "元神选珠面板第 1 页，第 1 格的紫珠", "用在": "base_home.ys_beads"},
+ "yuanshen_bead_pink.png": {"box": null, "画面": "元神选珠面板里的粉珠，以前没截到过；80×80，以所在格中心 (323/443/563/683/803, 360) 裁", "用在": "base_home.ys_beads"},
+ "hatch_egg_slot_empty.png": {"box": null, "画面": "孵蛋器下方蛋列表第 1 格空着时，左上角在 (407,462)，右下角没查到", "用在": "base_home.has_egg"},
+ "ys_absorb_text.png": {"box": null, "画面": "双子阿尔法星 105 点吸能球，单按钮框「元神珠已经吸收了足够的精华能量」的文字，左上角在 (440,312)，右下角没查到", "用在": "base_home.ys_absorb_dlg（只有粉珠用）"}
+}

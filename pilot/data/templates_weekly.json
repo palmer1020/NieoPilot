@@ -1,0 +1,23 @@
+{
+  "jiasi_page.png": {"box": [380, 448, 720, 478], "画面": "太空站 102 点贾斯汀后的对话第 1 页", "用在": "weekly.jiasi_page"},
+  "jiasi_accept.png": {"box": [480, 325, 720, 350], "画面": "贾斯汀接受挑战确认框的文字", "用在": "weekly.accept_dialog"},
+  "lab_buy_coin.png": {"box": [572, 232, 630, 282], "画面": "实验室商店点扭蛋牌的「购买」后，数量框上方的扭蛋牌图", "用在": "weekly.buy_dialog"},
+  "buy_fail.png": {"box": [560, 325, 645, 352], "画面": "单键框「购买失败」四个字（本周福袋买满后再买会出）", "用在": "weekly.buy_fail"},
+  "lab_shop_p1.png": {"box": [298, 181, 392, 201], "画面": "实验室商店第 1 页左上商品名", "用在": "weekly.lab_shop_open"},
+  "lab_shop_card2.png": {"box": [802, 468, 884, 488], "画面": "实验室商店第 2 页右下「神奇扭蛋牌」商品名", "用在": "weekly.shop_flip_to"},
+  "lab_shop_p2_mid.png": {"box": [546, 325, 642, 345], "画面": "实验室商店第 2 页中间商品名（形态固定胶囊），没弹框时才看得到", "用在": "weekly.buy_cards"},
+  "lab_shop_fudai.png": {"box": [312, 181, 376, 201], "画面": "实验室商店第 3 页左上「金豆福袋」商品名", "用在": "weekly.shop_flip_to"},
+  "exchange_count.png": {"box": [430, 390, 560, 412], "画面": "苏克填兑换次数的框里的提示字", "用在": "weekly.suke_gold_exchange（没有它时靠 qty_box）"},
+  "suke_eyes.png": {"box": [240, 460, 340, 520], "画面": "地图 55 工程师苏克对话框里的头像眼睛", "用在": "weekly.suke_page"},
+  "suke_not_weekend.png": {"box": null, "画面": "平日点苏克的对话文字，左上角 (385,450)，大小没查到", "用在": "weekly.suke_gold_exchange"},
+  "gold_portrait_point.png": {"box": [205, 421, 213, 429], "画面": "瞭望露台宝箱对话里人物头像的 8×8 小块", "用在": "weekly.gold_chest_page"},
+  "gold_chest_way.png": {"box": [366, 535, 440, 553], "画面": "宝箱对话第 2 页「优惠兑换」选项", "用在": "weekly.weekly_look"},
+  "gold_chest_pack_title.png": {"box": null, "画面": "宝箱对话第 3 页标题，左上角 (385,450)，大小没查到", "用在": "weekly.gold_chest_open"},
+  "gold_reward_point.png": {"box": null, "画面": "获得 30 金豆结果框里「3」附近小块，左上角 (600,298)，大小没查到", "用在": "weekly.gold_reward_30（没有它时靠橙金色像素）"},
+  "gold_reward_point2.png": {"box": null, "画面": "获得 30 金豆结果框里另一小块，左上角 (583,303)，大小没查到", "用在": "weekly.gold_reward_30（没有它时靠橙金色像素）"},
+  "金豆福袋.png": {"box": [620, 360, 680, 400], "画面": "储存箱里金豆福袋的图标；福袋在 (650,390) 那格时的位置，别的格按格心 (x-30,y-30,x+30,y+10) 截", "用在": "box_items.fudai_at"},
+  "金豆福袋_选中.png": {"box": [620, 360, 680, 400], "画面": "同上，用掉一个之后同一格带选中框的样子", "用在": "box_items.fudai_at"},
+  "能量吸收器.png": {"box": [756, 177, 816, 229], "画面": "精灵包道具页，能量吸收器在 (786,207) 时的图标", "用在": "box_items.find_item"},
+  "能量吸收器Ω.png": {"box": [756, 264, 816, 316], "画面": "精灵包道具页，能量吸收器Ω 在 (786,294) 时的图标，用来排除认错", "用在": "box_items.find_item"},
+  "pet_info_btns.png": {"box": [480, 519, 720, 559], "画面": "精灵包打开后下面一排标签按钮", "用在": "box_items.open_items"}
+}
