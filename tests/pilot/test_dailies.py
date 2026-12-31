@@ -211,6 +211,23 @@ def test_lanlan_win_prep_covers_tower_until_bag_changes(ui):
 
 # ---------- 资源点 ----------
 
+def test_camp_accepts_each_tab_once_a_day(ui, monkeypatch, tmp_path):
+    from pilot.modes import lanlan
+
+    monkeypatch.setattr(lanlan, "DAY_DONE_DIR", str(tmp_path))
+    fake(monkeypatch, "ck", lambda k: None)
+    fake(monkeypatch, "wait_box_change", lambda *a, **kw: ui.frame)
+    accept, tabs = tuple(dailies.DATA["训练营"]["接受"]), dailies.DATA["训练营"]["页签x"]
+    boxes = [1, 0, 1]                                # 中间那个没弹框，不算接到
+    fake(monkeypatch, "clear_dialogs", lambda **kw: boxes.pop(0))
+    assert dailies.a_camp() and ui.clicks.count(accept) == 3
+    ui.clicks.clear()
+    boxes[:] = [1]
+    assert dailies.a_camp() and ui.clicks.count(accept) == 1 and ui.clicks[0][0] == tabs[1]
+    ui.clicks.clear()
+    assert dailies.a_camp() and ui.clicks == []
+
+
 def test_resource_normal(ui):
     def on_click(x, y):
         ui.box = {(100, 200): "two", dailies.TWO_OK: "one", dailies.RESULT_OK: None}[(x, y)]

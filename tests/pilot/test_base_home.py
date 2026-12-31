@@ -113,35 +113,63 @@ def test_nono_is_black_face_in_blue_shell():
     assert abs(x - 220) <= 1 and abs(y - 401) <= 1
 
 
-def _gray_with_egg():
-    a = blank(120)
-    a[250:350, 400:500] = (240, 150, 40)
+def _peiyu():
+    """培育仓底板，颜色照真机。"""
+    a = blank(230)
+    a[190:560, 300:870] = (0, 51, 102)
+    a[180:440, 340:840] = (0, 101, 204)
     return a
 
 
-def test_hatched_by_gray_icons_only_when_start_button_can_be_told(ui):
-    ui.tpls = {"peiyu_title.png"}
-    a = _gray_with_egg()
-    assert B.hatch_state(a) == 0                    # 缺「开始孵化」模板图，分不清，不猜
-    ui.have = {"hatch_s2_kaishi.png"}
-    assert B.hatch_state(a) == 1
-    a[470:510, 518:558] = (250, 60, 60)             # 有一个图标是彩色的
-    assert B.hatch_state(a) == 0
-    ui.tpls.add("hatch_s2_kaishi.png")
-    assert B.hatch_state(_gray_with_egg()) == 2
+def _hatcher(button, icons=(120, 120, 120)):
+    a = _peiyu()
+    a[230:370, 390:510] = (240, 150, 40)
+    for x in B.PEIYU["照顾"].values():
+        a[x[1] - 25:x[1] + 25, x[0] - 25:x[0] + 25] = icons
+    x0, y0, x1, y1 = B.PEIYU["按钮位置"][button]
+    a[y0:y1, x0:x1] = (195, 205, 215)
+    return a
 
 
-def test_yuanshen_done_needs_all_templates(ui, monkeypatch):
-    low = [True]
-    monkeypatch.setattr(B, "_ys_x_low", lambda a: low[0])
-    assert not B.ys_A(blank())
-    ui.have = {"ys_title_C.png", "yuanshen_bead_purple.png"}
-    assert B.ys_A(blank())
-    low[0] = False                      # X 在选珠的位置：整页认不出的珠子，不是已完成
-    assert not B.ys_A(blank())
-    low[0] = True
-    ui.tpls = {"ys_title_C.png"}
-    assert not B.ys_A(blank())
+def test_hatcher_state_by_button_place_and_icon_color():
+    red = (250, 60, 60)
+    assert B.hatch_state(_hatcher("领取精灵")) == 1
+    assert B.hatch_state(_hatcher("开始孵化")) == 2
+    assert B.hatch_state(_hatcher("快速孵化", red)) == 3
+    assert B.hatch_state(_hatcher("领取精灵", red)) == 0    # 对不上就不猜
+    assert B.hatch_state(_peiyu()) == 0 and B.hatch_state(blank(230)) == 0
+
+
+def test_peiyu_pages():
+    a = _peiyu()
+    assert B.peiyu_open(a) and not B.peiyu_main(a) and not B._pet_card(a)
+    a[495:528, 540:645] = (190, 130, 20)            # 金色的「开始繁殖」
+    assert B.peiyu_main(a) and not B._list_open(a)
+    a[140:540, 420:780] = (50, 164, 229)            # 选精灵的小窗盖在上面
+    assert B.peiyu_open(a) and B._list_open(a) and not B.peiyu_main(a)
+    card = blank(230)
+    card[130:165, 750:790] = (20, 100, 200)
+    assert B._pet_card(card) and not B._pet_card(blank(230))
+
+
+def test_bead_page_by_white_cells(monkeypatch):
+    monkeypatch.setattr(B, "ys_panel", lambda a: True)
+    a = blank(80)
+    assert not B.ys_B(a)
+    a[320:350, 283:363] = 255
+    assert B.ys_B(a)
+
+
+def test_yuanshen_done_or_running_by_record(ui, monkeypatch):
+    monkeypatch.setattr(B, "ys_panel", lambda a: True)
+    a = blank()
+    assert not B.ys_A(a) and not B.ys_C(a)          # 没记过开始，不猜
+    T.ys_started()
+    assert B.ys_C(a) and not B.ys_A(a)
+    ui.clock.sleep(T.ys_duration(0) + 1)
+    assert B.ys_A(a) and not B.ys_C(a)
+    a[320:400, 283:363] = 255                       # 选珠页两样都不是
+    assert not B.ys_A(a) and not B.ys_C(a)
 
 
 def test_yuanshen_failure_closes_its_panel(ui, monkeypatch):
@@ -158,18 +186,20 @@ def test_yuanshen_failure_closes_its_panel(ui, monkeypatch):
 @pytest.fixture
 def beads(ui, monkeypatch):
     """pages：每页有哪些珠；点下一页就翻。确认后进入进行中。"""
-    st = types.SimpleNamespace(pages=[[(0, "purple")]], at=0, starts=True)
+    st = types.SimpleNamespace(pages=[[(0, "purple")]], at=0, starts=True, started=False)
 
     def on_click(p):
         if p == tuple(B.YS["下一页"]) and st.at < len(st.pages) - 1:
             st.at += 1
             ui.frame = blank(st.at)
         if p == tuple(B.YS["选珠确认"]) and st.starts:
-            ui.tpls.add("ys_title_C.png")
+            st.started = True
 
     ui.on_click = on_click
     monkeypatch.setitem(vars(shared), "diff", lambda a, b, box: 9.0 if a[0, 0, 0] != b[0, 0, 0] else 0.0)
     monkeypatch.setattr(B, "ys_beads", lambda a: st.pages[st.at])
+    monkeypatch.setattr(B, "ys_B", lambda a: not st.started)
+    monkeypatch.setattr(B, "_ys_x_low", lambda a: st.started)
     monkeypatch.setattr(B, "_ys_close", lambda xy: ui.clicks.append(tuple(xy)) or True)
     return st
 
@@ -201,15 +231,6 @@ def test_missing_pink_template_keeps_count(ui, beads):
     assert T.pink_count() == 1
 
 
-def test_start_seen_by_close_button_moving(ui, beads, monkeypatch):
-    """没有「进行中」标题的小图时，确认后 X 换了位置就算开始，并存图留着裁标题。"""
-    beads.starts = False
-    monkeypatch.setattr(B, "ys_B", lambda a: False)
-    monkeypatch.setattr(B, "_ys_x_low", lambda a: tuple(B.YS["选珠确认"]) in ui.clicks)
-    assert B._ys_pick(ui.frame) == "ok"
-    assert T.ys_n() == 1 and "ys_C" in ui.saves
-
-
 def test_purple_bead_picture_and_button_position():
     """真机裁的紫珠图放回五个格子，每格都认得出；空画面认不出。"""
     bead = shared.tpl("yuanshen_bead_purple.png")
@@ -222,13 +243,6 @@ def test_purple_bead_picture_and_button_position():
         a = blank()
         a[y:y + x_btn.shape[0], x:x + x_btn.shape[1]] = x_btn
         assert B.ys_panel(a) and B._ys_x_low(a) is low
-
-
-def test_unrecognised_breeding_panel_is_closed(ui, monkeypatch):
-    assert not B.open_peiyu()
-    assert ui.clicks[-1] == tuple(B.PEIYU["关闭"])
-    ui.have, ui.clicks[:] = {"peiyu_title.png"}, []
-    assert not B.open_peiyu() and tuple(B.PEIYU["关闭"]) not in ui.clicks
 
 
 def test_start_not_seen_is_not_recorded(ui, beads):
@@ -259,10 +273,10 @@ def test_week_tail_does_not_pick(ui, monkeypatch):
 
 
 def test_absorb_stops_at_other_box(ui):
-    ui.map, ui.tpls = 105, {"框"}
-    assert B.a_ys_absorb(5) == 0
+    ui.map, ui.tpls = 54, {"框"}
+    assert B.a_ys_absorb(1, bead="粉珠") == 0        # 粉珠没满也弹单按钮框
     assert ui.handled == [{"two": "cancel", "quiet": 0.8}] and "ys_absorb_other" in ui.saves
-    ui.tpls.add("ys_absorb_text.png")
+    ui.map = 105
     assert B.a_ys_absorb(5) == 5
 
 
@@ -400,9 +414,10 @@ def test_only_main_account_breeds(ui, monkeypatch):
     assert not B.breed_bag2_ready()
 
 
-def test_list_picks_only_a_unique_color(ui):
-    ui.tpls = {"breed_list_title.png"}
-    ui.on_click = lambda p: p == tuple(B.BREED["小窗确认"]) and ui.tpls.clear()
+def test_list_picks_only_a_unique_color(ui, monkeypatch):
+    opened = [True]
+    monkeypatch.setattr(B, "_list_open", lambda a: opened[0])
+    ui.on_click = lambda p: p == tuple(B.BREED["小窗确认"]) and opened.__setitem__(0, False)
 
     def ball(a, i):
         x, y = B.BREED["小窗格子"][i]
@@ -414,7 +429,7 @@ def test_list_picks_only_a_unique_color(ui):
     assert ui.clicks[0] == (445 + 75, 333 + 30)
 
     ui.clicks.clear()
-    ui.tpls = {"breed_list_title.png"}
+    opened[0] = True
     ball(ui.frame, 4)
     assert not B._pick_in_list("亮紫")
     assert ui.clicks == [tuple(B.BREED["小窗关闭"])]

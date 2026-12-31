@@ -81,13 +81,21 @@ def test_switch_already_on_is_left_alone(game, images):
     assert fake.on == set(login.SWITCHES)
 
 
-@pytest.mark.parametrize("missing", ["accounts/main.png", "server_digit_3.png"])
-def test_never_guesses(game, images, missing):
-    """少了本机截图就不点账号、不点服务器。"""
-    (images / missing).unlink()
+def test_never_guesses_the_account(game, images):
+    """少了本机截图就不点账号。"""
+    (images / "accounts/main.png").unlink()
     fake = FakeLogin(game)
     assert not login.login_only()
-    assert fake.page == ("选账号" if "accounts" in missing else "选服务器")
+    assert fake.page == "选账号"
+
+
+def test_unknown_server_takes_the_first_place(game, images, monkeypatch):
+    """认不出 3 号服就点第一个位置；测试服认不出不点。"""
+    (images / "server_digit_3.png").unlink()
+    fake = FakeLogin(game, server=0)
+    assert login.login_only() and screen.last_map() == 1
+    monkeypatch.setenv("NIEO_SERVER", "2")
+    assert login._find_server() is None and fake.server == 0
 
 
 def test_wrong_account_card_is_not_clicked(game, images):

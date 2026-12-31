@@ -1,22 +1,31 @@
 """操作界面的窗口，照旧版的样子：左边一框一框的按钮，右边黑底绿字的日志。做事的函数都在 panel.py。"""
 import os
 import sys
+import threading
+import time
 
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtGui import QImage, QPixmap
 from PyQt6.QtWidgets import (
-    QApplication, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QTextEdit, QVBoxLayout, QWidget,
+    QApplication, QCheckBox, QFileDialog, QGroupBox, QHBoxLayout, QLabel, QPushButton, QRadioButton, QTextEdit, QVBoxLayout, QWidget,
 )
 
-from pilot.base import config
+from pilot.base import config, hotkey
+from pilot.base.capture import FastGrab
 from pilot.base.game_log import GameLog
+from pilot.base.window import GameWindow
 from pilot.run import panel
 
 PER_ROW = 4
+PREVIEW_W, PREVIEW_H, PREVIEW_S = 480, 280, 0.5
+LAYOUT_MS = 5000
 MAP_STYLE = "font-size: 18px; font-weight: bold; padding: 6px 10px; color: %s; border: 1px solid #888; border-radius: 6px;"
 LOG_STYLE = "background-color:#1e1e1e; color:#00ff00; font-family:Consolas; font-size:13px;"
 
 
 class Panel(QWidget):
+    frame = pyqtSignal(object)      # 实时画面，None 是没有画面
+
     def __init__(self):
         super().__init__()
         self.inst, self.shown = "main", None
@@ -43,12 +52,74 @@ class Panel(QWidget):
 
         whole = QHBoxLayout(self)
         whole.addLayout(left, 2)
-        whole.addWidget(self.log_box, 3)
+        right = QVBoxLayout()
+        right.addWidget(self.log_box, 1)
+        right.addWidget(self._preview(), 0, Qt.AlignmentFlag.AlignRight)
+        whole.addLayout(right, 3)
 
         self.pick("main")
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.refresh)
         self.timer.start(1000)
+        self.closing = False
+        if sys.platform == "win32":
+            self.layout_timer = QTimer(self)
+            self.layout_timer.timeout.connect(self._guard_layout)
+            self.layout_timer.start(LAYOUT_MS)
+            threading.Thread(target=self._preview_loop, daemon=True).start()
+
+    def _guard_layout(self) -> None:
+        """每 5 秒看一次：界面和游戏不在自己那块屏上最大化，就放回去。"""
+        try:
+            done = panel.layout(int(self.winId()))
+        except Exception as e:
+            done = [f"布局检查失败：{e}"]
+        if done:
+            self.lbl_said.setText("；".join(done))
+
+    def _preview(self) -> QGroupBox:
+        box = QGroupBox("游戏画布（实时）")
+        rows = QVBoxLayout(box)
+        rows.setContentsMargins(4, 4, 4, 4)
+        self.lbl_canvas = QLabel("未找到游戏画布")
+        self.lbl_canvas.setFixedSize(PREVIEW_W, PREVIEW_H)
+        self.lbl_canvas.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_canvas.setStyleSheet("background: #111; color: #888;")
+        self.chk_canvas = QCheckBox("显示实时画面")
+        self.chk_canvas.setChecked(True)
+        rows.addWidget(self.lbl_canvas)
+        rows.addWidget(self.chk_canvas)
+        self.frame.connect(self._show_frame)
+        return box
+
+    def _show_frame(self, a) -> None:
+        if a is None:
+            self.lbl_canvas.setText("未找到游戏画布")
+            return
+        a = a.astype("uint8").copy()
+        h, w = a.shape[:2]
+        image = QImage(a.data, w, h, w * 3, QImage.Format.Format_RGB888)
+        self.lbl_canvas.setPixmap(QPixmap.fromImage(image).scaled(
+            PREVIEW_W, PREVIEW_H, transformMode=Qt.TransformationMode.SmoothTransformation))
+
+    def _preview_loop(self) -> None:
+        import win32gui
+
+        window = GameWindow()
+        capture = FastGrab(window)
+        while not self.closing:
+            time.sleep(PREVIEW_S)
+            try:
+                if self.closing or not self.chk_canvas.isChecked() or self.isMinimized():
+                    continue
+                window.hwnd = panel.game_hwnd(self.inst)
+                if not window.hwnd:
+                    self.frame.emit(None)
+                elif not win32gui.IsIconic(window.hwnd):
+                    self.frame.emit(capture.grab())
+            except Exception:
+                pass        # 游戏正在关或者界面正在关，下一轮再看
+        capture.close()
 
     def _group(self, title: str, items: list) -> QGroupBox:
         box = QGroupBox(title)
@@ -79,7 +150,7 @@ class Panel(QWidget):
 
     def _bottom_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
-        row.addWidget(self._button("🛑 马上停", lambda: panel.stop(self.inst, False)))
+        row.addWidget(self._button("🛑 马上停（Shift+Esc）", lambda: panel.stop(self.inst, False)))
         row.addWidget(self._button("打完这场停", lambda: panel.stop(self.inst, True)))
         row.addWidget(self._button("删停止文件", lambda: panel.clear_stops(self.inst)))
         row.addWidget(self._button("🗑️ 清空日志", self.clear_log))
@@ -138,7 +209,8 @@ class Panel(QWidget):
         return path, os.path.getsize(path) if path else 0
 
     def refresh(self) -> None:
-        panel.tidy(self.inst)
+        for inst in panel.NAMES:
+            panel.tidy(inst)
         now = panel.busy(self.inst)
         self.setWindowTitle(f"Nieo Pilot - {panel.NAMES[self.inst]} - {now or '空闲'}")
         for btn, item in self.modes:
@@ -165,6 +237,7 @@ class Panel(QWidget):
         bar.setValue(bar.maximum() if follow else at)
 
     def closeEvent(self, event) -> None:
+        self.closing = True
         self.timer.stop()
         self.game_log.stop()
         super().closeEvent(event)
@@ -174,5 +247,7 @@ def show() -> None:
     app = QApplication(sys.argv)
     window = Panel()
     window.show()
+    if sys.platform == "win32":
+        threading.Thread(target=hotkey.on_shift_esc, args=(panel.stop_all,), daemon=True).start()
     QTimer.singleShot(0, window.locate_if_lost)
     app.exec()

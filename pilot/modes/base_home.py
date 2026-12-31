@@ -48,6 +48,23 @@ def _color_px(a, box, color: str) -> int:
     return int((np.abs(px - np.array(PAL[color])).sum(1) <= 12).sum())
 
 
+def _share(a, box, f) -> float:
+    """box 里符合颜色条件 f(r, g, b) 的像素占多少。"""
+    x0, y0, x1, y1 = box
+    c = a[y0:y1, x0:x1].reshape(-1, 3).astype(int)
+    return float(f(c[:, 0], c[:, 1], c[:, 2]).mean())
+
+
+def _all_near(a, points, rgb, tol: int = 25) -> bool:
+    """这几个点周围 5×5 的平均色都接近 rgb。"""
+    return all(np.abs(a[y - 2:y + 3, x - 2:x + 3].astype(int).mean((0, 1)) - rgb).max() <= tol for x, y in points)
+
+
+def _button(a, box) -> bool:
+    """面板上这块地方有个银白按钮。有按钮时亮像素约占 0.59，没有时不到 0.1，被小窗盖住时约 0.25。"""
+    return _share(a, box, lambda r, g, b: np.minimum(np.minimum(r, g), b) > 120) > 0.4
+
+
 # ---------- 进基地 ----------
 
 def a_base() -> bool:
@@ -145,7 +162,7 @@ def ring_page(a):
 
 
 def ring_open(a) -> bool:
-    return ring_page(a) is not None or D.match(a, "ring_taiji.png", 803, 328)
+    return ring_page(a) is not None
 
 
 def wait_panel_still(timeout: float = 3.0, box=(420, 80, 780, 600)) -> bool:
@@ -217,8 +234,16 @@ def _ring_first_page() -> bool:
 BEADS = ("pink", "green", "purple")
 
 
+def _by_record(running: bool) -> bool:
+    """按计时记录，元神现在是还在赋形（running=True）还是该完成了（False）。没记过开始就都不算。"""
+    d = T.load()
+    start = d.get("ys_start")
+    return start is not None and d.get("ys_claim", 0) < start and T.ys_due(d) is not running
+
+
 def ys_C(a) -> bool:
-    return D.match(a, "ys_title_C.png", 440, 112)
+    """进行中：面板开着、不是选珠页，记的时间还没到。"""
+    return ys_panel(a) and not ys_B(a) and _by_record(running=True)
 
 
 def ys_beads(a) -> list:
@@ -233,7 +258,11 @@ def ys_beads(a) -> list:
 
 
 def ys_B(a) -> bool:
-    return bool(ys_beads(a))
+    """选珠页：一排格子是白底的（真机每格白像素约占 0.33，没有格子时是 0）。认颜色，不管是哪种珠。"""
+    y = YS["珠子格y"]
+    white = [_share(a, (x - 40, y - 40, x + 40, y + 40), lambda r, g, b: np.minimum(np.minimum(r, g), b) > 235) > 0.2
+             for x in YS["珠子格x"]]
+    return any(white) and ys_panel(a)
 
 
 def _ys_x_low(a) -> bool:
@@ -247,11 +276,8 @@ def ys_panel(a) -> bool:
 
 
 def ys_A(a) -> bool:
-    """已完成。没有它自己的模板，靠排除另外两种来认，所以认进行中的标题图和紫珠图缺一张就不算。
-    整页都是认不出的珠子时，X 在选珠的位置，也不会当成已完成。"""
-    if any(D.tpl(n) is None for n in ("ys_title_C.png", "yuanshen_bead_purple.png")):
-        return False
-    return _ys_x_low(a) and not ys_C(a) and not ys_B(a)
+    """已完成：面板开着、不是选珠页，记的时间也到了。"""
+    return ys_panel(a) and not ys_B(a) and _by_record(running=False)
 
 
 def to_nono_ring() -> bool:
@@ -371,8 +397,8 @@ def _ys_pick(a) -> str:
     D.click(YS["珠子格x"][pick[0]], YS["珠子格y"])
     time.sleep(0.4)
     D.click(*YS["选珠确认"])
-    # 从选珠页刚点完确认，X 换到进行中的位置就是开始了；这时不可能已经完成，缺标题小图也分得清
-    if D.wait(lambda a: ys_C(a) or (_ys_x_low(a) and not ys_B(a)), 6) is None:
+    # 从选珠页刚点完确认，X 换到进行中的位置就是开始了；这时不可能已经完成
+    if D.wait(lambda a: _ys_x_low(a) and not ys_B(a), 6) is None:
         D.save("ys_start_fail")
         T.note_fail("ys", "点了确认，没进入进行中", D.say)
         _ys_close(YS["选珠关闭"])
@@ -389,9 +415,12 @@ def _ys_pick(a) -> str:
 
 # ---------- 元神珠吸能 ----------
 
-def ys_absorb_dlg(a) -> bool:
-    """「元神珠已经吸收了足够的精华能量」单按钮框。"""
-    return D.dlg(a) and D.match(a, "ys_absorb_text.png", 440, 312)
+def ys_absorb_dlg(a, bead: str = "紫珠") -> bool:
+    """「元神珠已经吸收了足够的精华能量」单按钮框。紫珠那张图一直点吸能球，出单按钮框就是它。
+
+    粉珠没满时弹的也是单按钮框，只差文字，所以还要对上小图。
+    """
+    return D.dialog_kind(a) == "one" and (bead != "粉珠" or D.match(a, "ys_absorb_text.png", 440, 312))
 
 
 def a_ys_absorb(n: int = 20, to_each: float = 20.0, bead: str = "紫珠") -> int:
@@ -416,7 +445,7 @@ def a_ys_absorb(n: int = 20, to_each: float = 20.0, bead: str = "紫珠") -> int
             D.save("ys_absorb_timeout")
             D.say(f"吸能：点了 {to_each:g} 秒没出框")
             break
-        if not ys_absorb_dlg(a):
+        if not ys_absorb_dlg(a, bead):
             D.save("ys_absorb_other", a)
             D.say("吸能：出了别的框，停下")
             D.handle_dialogs(two="cancel", quiet=0.8)
@@ -430,16 +459,19 @@ def a_ys_absorb(n: int = 20, to_each: float = 20.0, bead: str = "紫珠") -> int
 # ---------- 培育仓、孵蛋器 ----------
 
 def peiyu_open(a) -> bool:
-    return D.match(a, "peiyu_title.png", 390, 95)
+    """面板左右两边各上下两点是底板的深蓝。"""
+    return _all_near(a, PEIYU["底板"], (4, 50, 97))
 
 
 def peiyu_main(a) -> bool:
-    """培育仓停在主界面：看得到「孵蛋器」按钮，也不是孵蛋器那一页。"""
-    return D.match(a, "peiyu_fudanqi_btn.png", 710, 490) and hatch_state(a) == 0
+    """培育仓停在主界面：看得到金色的「开始繁殖」。"""
+    return peiyu_open(a) and _share(a, PEIYU["开始繁殖字"], lambda r, g, b: (r > 150) & (g > 70) & (b < 70) & (r - b > 110)) > 0.2
 
 
 def _pet_card(a) -> bool:
-    return D.match(a, "pet_info_btns.png", 480, 519)
+    """右上角有蓝色圆 X。没弹卡时那里是墙和地板，一点蓝都没有。"""
+    x, y = PEIYU["精灵信息卡关闭"]
+    return not peiyu_open(a) and _share(a, (x - 10, y - 10, x + 11, y + 11), lambda r, g, b: b - r > 60) > 0.6
 
 
 def hatch_icons_gray(a) -> bool:
@@ -458,21 +490,24 @@ def hatch_egg_shown(a) -> bool:
 
 
 def hatch_state(a) -> int:
-    """孵蛋器：1 孵好了可以领，2 空着，3 进行中，0 不是孵蛋器或认不出。"""
-    if D.match(a, "hatch_s1_lingqu.png", 545, 403):
-        return 1
-    if D.match(a, "hatch_s2_kaishi.png", 405, 403, 18):
+    """孵蛋器：1 孵好了可以领，2 空着，3 进行中，0 不是孵蛋器或认不出。
+
+    看按钮在哪个位置：开始孵化偏左，领取精灵在中间，快速孵化在中间偏上。孵好了的四个照顾图标全灰，进行中的有颜色。
+    """
+    if not peiyu_open(a) or peiyu_main(a):
+        return 0
+    at = PEIYU["按钮位置"]
+    if _button(a, at["开始孵化"]):
         return 2
-    if D.match(a, "hatch_s3_kuaisu.png", 540, 368, 18):
-        return 3
-    # 按钮上的字换客户端会变样。有蛋、四个照顾图标全灰 = 孵好了；缺「开始孵化」的模板图时分不清 1 和 2，不猜
-    if peiyu_open(a) and hatch_egg_shown(a) and hatch_icons_gray(a) and D.tpl("hatch_s2_kaishi.png") is not None:
+    if _button(a, at["领取精灵"]) and hatch_egg_shown(a) and hatch_icons_gray(a):
         return 1
+    if _button(a, at["快速孵化"]) and not hatch_icons_gray(a):
+        return 3
     return 0
 
 
 def has_egg(a) -> bool:
-    """孵蛋器下方蛋列表的第 1 格不是空的。"""
+    """孵蛋器下方蛋列表的第 1 格不是空的。没有空格子的小图时当作有蛋：真没有的话，点开始孵化什么都不会发生。"""
     return not D.match(a, "hatch_egg_slot_empty.png", 407, 462, 12)
 
 
@@ -490,8 +525,6 @@ def open_peiyu() -> bool:
             D.click(*PEIYU["精灵信息卡关闭"])
             D.wait(lambda a: not _pet_card(a), 2)
     D.save("peiyu_fail")
-    if D.tpl("peiyu_title.png") is None:
-        D.click(*PEIYU["关闭"])     # 可能开着只是认不出，留着会挡住后面的背包和走路
     D.say("培育仓没开")
     return False
 
@@ -501,7 +534,7 @@ def open_fudanqi() -> tuple:
     if not open_peiyu():
         return None, 0
     # 标题先出来，按钮还在动画里时点了没反应
-    D.wait(lambda a: hatch_state(a) > 0 or D.match(a, "peiyu_fudanqi_btn.png", 710, 490), 3)
+    D.wait(lambda a: hatch_state(a) > 0 or peiyu_main(a), 3)
     for _ in range(2):
         if hatch_state(D.grab()) == 0:
             D.click(*PEIYU["孵蛋器"])
@@ -625,7 +658,7 @@ def _care(rounds: int = 3) -> bool:
         took.append([_care_one(name, 8) for name in PEIYU["照顾"]])
         close_peiyu()
         a, st = open_fudanqi()
-        ok = st == 3 and D.match(a, "peiyu_qinmi_wujian.png", 645, 240, 12)
+        ok = st == 3 and all(took[-1])       # 四项都弹过提示条就是满了，以前每次都是一轮满
         if ok or st != 3:
             break
     d = T.load()
@@ -664,10 +697,14 @@ def breed_slots(a) -> tuple:
     return tuple(_color_px(a, BREED[k]["放好的格子"], BREED[k]["毛球"]) > 2000 for k in ("雄", "雌"))
 
 
+def _list_open(a) -> bool:
+    """「选择精灵」小窗开着：这几点是它的浅蓝底，盖住了后面深蓝的培育仓。"""
+    return _all_near(a, BREED["小窗底色点"], (50, 164, 229))
+
+
 def _pick_in_list(color: str) -> bool:
     """「选择精灵」小窗里点这种毛球颜色的那只，再点确认。正好一只是这颜色才点。"""
-    title = ("breed_list_title.png", 548, 178)
-    if D.wait(lambda a: D.match(a, *title), 4) is None:
+    if D.wait(_list_open, 4) is None:
         D.save("breed_list_noopen")
         D.say("出蛋：选精灵的小窗没弹出来")
         return False
@@ -686,7 +723,7 @@ def _pick_in_list(color: str) -> bool:
     D.click(x + 75, y + 30)
     time.sleep(0.3)
     D.click(*BREED["小窗确认"])
-    return D.wait(lambda a: not D.match(a, *title), 3) is not None
+    return D.wait(lambda a: not _list_open(a), 3) is not None
 
 
 def breed_bag2_ready() -> bool:

@@ -8,6 +8,7 @@ import os
 import sys
 import time
 
+from pilot.base.clock import nier_day
 from pilot.base.config import DATA_DIR, TEMPLATES_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import shared as D
@@ -227,21 +228,17 @@ def a_signin() -> bool:
     return True
 
 
-def camp_taken(a, x: int) -> bool:
-    """训练营第 x 列页签下面有橙色小字「进行/完成」= 已经接了。小字的 y 还没量，量好之前一律当没接（多点一次接受没有害处）。"""
-    c = DATA["训练营"]
-    if not c["进行完成小字y"]:
-        return False
-    y0, y1 = c["进行完成小字y"]
-    p = a[y0:y1, x - 22:x + 22].astype(int)
-    orange = (p[..., 0] > 200) & (p[..., 1] > 70) & (p[..., 1] < 170) & (p[..., 2] < 70)
-    return int(orange.sum()) >= c["已领最少像素"]
-
-
 @D.guard_paused()
 def a_camp() -> bool:
-    """精灵训练营：接第 4、5、6 个任务，接过的跳过。"""
+    """精灵训练营：接第 4、5、6 个任务，今天接过的跳过。接过没有记在 lanlan 的当天记录里。"""
+    from pilot.modes.lanlan import day_state, mark_day
+
     c = DATA["训练营"]
+    day = nier_day()
+    taken = day_state(day).get("camp", [])
+    if set(c["页签x"]) <= set(taken):
+        D.say("训练营今天都接过了")
+        return True
     b = D.grab()
     D.ck("新系统.每日任务")
     if D.wait_box_change(b, tuple(c["面板区"]), 10, settle=0.6) is None:
@@ -249,14 +246,17 @@ def a_camp() -> bool:
         D.say("训练营没开")
         return False
     for x in c["页签x"]:
-        b = D.grab()
-        if camp_taken(b, x):
-            D.say("训练营", x, "已经接了")
+        if x in taken:
             continue
+        b = D.grab()
         D.click(x, c["页签y"])
         D.wait_box_change(b, tuple(c["文字区"]), 2.0, thr=8)
         D.click(*c["接受"])
-        D.say("训练营", x, "对话框", D.clear_dialogs(quiet=1.5, first_to=3.0))
+        n = D.clear_dialogs(quiet=1.5, first_to=3.0)
+        D.say("训练营", x, "对话框", n)
+        if n:
+            taken = [*taken, x]
+            mark_day(day, camp=taken)
     D.click(*c["关闭"])
     time.sleep(0.5)
     return True

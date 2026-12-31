@@ -73,16 +73,67 @@ def bring_back(hwnd: int) -> None:
 
 def maximize_game_on_right(hwnd: int) -> bool:
     """把游戏放到本号的游戏屏并最大化。只有一块屏时不动它。"""
-    import win32con
-    import win32gui
-
     displays = monitors()
     if not hwnd or len(displays) < 2:
         return False
-    x1, y1, x2, y2 = displays[slots_for(instance(), displays)[1]]["work"]
+    _maximize_on(hwnd, displays[slots_for(instance(), displays)[1]])
+    return True
+
+
+def _maximize_on(hwnd: int, display: dict) -> None:
+    import win32con
+    import win32gui
+
+    x1, y1, x2, y2 = display["work"]
     # 先还原再移动，最大化才会落在目标屏上
     win32gui.ShowWindow(hwnd, win32con.SW_RESTORE)
     win32gui.SetWindowPos(hwnd, 0, x1 + 50, y1 + 50, max(400, (x2 - x1) // 2), max(300, (y2 - y1) // 2),
                           win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
     win32gui.ShowWindow(hwnd, win32con.SW_MAXIMIZE)
-    return True
+
+
+def _in_place(hwnd: int, i: int, displays: List[dict]) -> bool:
+    """没最小化、最大化着、撑满第 i 块屏。"""
+    import win32con
+    import win32gui
+
+    if win32gui.IsIconic(hwnd) or win32gui.GetWindowPlacement(hwnd)[1] != win32con.SW_SHOWMAXIMIZED:
+        return False
+    left, top, right, bottom = rect = win32gui.GetWindowRect(hwnd)
+    x1, y1, x2, y2 = displays[i]["work"]
+    return right - left >= 0.9 * (x2 - x1) and bottom - top >= 0.9 * (y2 - y1) and monitor_of(rect, displays) == i
+
+
+_misses = {}        # {窗口: 连着几次没挪过去}
+
+
+def enforce_layout(windows) -> List[str]:
+    """布局守卫：windows 是 [(名字, 窗口, 第几块屏)]，不在自己那块屏上最大化的放回去。返回做了什么。
+
+    连着两次挪不过去就不再挪，免得一直闪。只有一块屏时不动。
+    """
+    import win32con
+    import win32gui
+
+    displays, done = monitors(), []
+    if len(displays) < 2:
+        return done
+    for name, hwnd, i in windows:
+        if not hwnd or not win32gui.IsWindow(hwnd) or _misses.get(hwnd, 0) >= 2:
+            continue
+        if _in_place(hwnd, i, displays):
+            _misses.pop(hwnd, None)
+            continue
+        _maximize_on(hwnd, displays[i])
+        x1, y1, x2, y2 = displays[i]["work"]
+        left, _top, right, _bottom = win32gui.GetWindowRect(hwnd)
+        if right - left < 0.9 * (x2 - x1):      # Qt 的窗口偶尔最大化了没撑满，直接按整块屏摆
+            win32gui.SetWindowPos(hwnd, 0, x1, y1, x2 - x1, y2 - y1, win32con.SWP_NOZORDER | win32con.SWP_NOACTIVATE)
+        if monitor_of(win32gui.GetWindowRect(hwnd), displays) == i:
+            _misses.pop(hwnd, None)
+            done.append(f"{name}放回第 {i + 1} 块屏并最大化")
+        else:
+            _misses[hwnd] = _misses.get(hwnd, 0) + 1
+            if _misses[hwnd] == 2:
+                done.append(f"{name}挪不到第 {i + 1} 块屏，不再自动挪")
+    return done

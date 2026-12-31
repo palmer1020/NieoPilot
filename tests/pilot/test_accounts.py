@@ -122,3 +122,44 @@ def test_stale_launch_lock_is_dropped(pc):
     os.utime(accounts.LAUNCH_LOCK, (old, old))
     with accounts.launch_lock(timeout_s=2):
         pass
+
+
+def test_layout_guard(monkeypatch):
+    """不在自己那块屏上最大化的放回去；挪不动的试两次就算了。"""
+    import types
+
+    from tests.pilot import fake_win32
+
+    displays = [{"monitor": r, "work": r, "device": str(i)} for i, r in enumerate([(0, 0, 1000, 800), (1000, 0, 2000, 800)])]
+    # 窗口：[位置, 是不是最大化, 挪不挪得动]
+    wins = {1: [(0, 0, 1000, 800), True, True], 2: [(100, 100, 700, 600), False, True], 3: [(0, 0, 500, 400), False, False]}
+    moved = []
+
+    def place(h, _after, x, y, w, hh, _flags):
+        moved.append(h)
+        if wins[h][2]:
+            wins[h][0] = (x, y, x + w, y + hh)
+
+    def show(h, how):
+        wins[h][1] = how == 3
+        if how == 3 and wins[h][2]:
+            wins[h][0] = displays[screens.monitor_of(wins[h][0], displays)]["work"]
+
+    fake_win32.install(monkeypatch)
+    import sys
+    monkeypatch.setitem(sys.modules, "win32con", types.SimpleNamespace(
+        SW_RESTORE=9, SW_MAXIMIZE=3, SW_SHOWMAXIMIZED=3, SWP_NOZORDER=4, SWP_NOACTIVATE=16))
+    monkeypatch.setitem(sys.modules, "win32gui", types.SimpleNamespace(
+        IsWindow=wins.__contains__, IsIconic=lambda h: False, GetWindowRect=lambda h: wins[h][0], SetWindowPos=place,
+        ShowWindow=show, GetWindowPlacement=lambda h: (0, 3 if wins[h][1] else 1)))
+    monkeypatch.setattr(screens, "monitors", lambda: displays)
+    monkeypatch.setattr(screens, "_misses", {})
+
+    asked = [("Pilot", 1, 0), ("游戏", 2, 1), ("没开的", 0, 1)]
+    assert screens.enforce_layout(asked) == ["游戏放回第 2 块屏并最大化"]
+    assert wins[2][0] == (1000, 0, 2000, 800) and moved == [2]
+    assert screens.enforce_layout(asked) == [] and moved == [2]
+    assert screens.enforce_layout([("卡住的", 3, 1)]) == []
+    assert "不再自动挪" in screens.enforce_layout([("卡住的", 3, 1)])[0]
+    n = len(moved)
+    assert screens.enforce_layout([("卡住的", 3, 1)]) == [] and len(moved) == n

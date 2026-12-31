@@ -4,7 +4,6 @@
        python -m pilot.run.guard stop       和按 Shift+Esc 一样
        python -m pilot.run.guard resume     停下以后，接着跑
 """
-import ctypes
 import json
 import logging
 import os
@@ -14,11 +13,11 @@ import time
 
 from pilot.base import process
 from pilot.base.config import DATA_DIR, LOGS_DIR
+from pilot.base.hotkey import on_shift_esc
 from pilot.base.stop import stop_file
 
 LOCK = os.path.join(LOGS_DIR, "guard.lock")
 INSTANCES = ("main", "alt", "alt3")
-MOD_SHIFT, MOD_NOREPEAT, VK_ESCAPE, WM_HOTKEY = 0x0004, 0x4000, 0x1B, 0x0312
 log = logging.getLogger("pilot")
 
 
@@ -38,18 +37,9 @@ def resume() -> None:
 
 
 def hotkey_loop() -> None:
-    """登记 Shift+Esc，按一次停一次。登记和收消息要在同一个线程里。"""
-    from ctypes import wintypes
-
-    user32 = ctypes.windll.user32
-    if not user32.RegisterHotKey(None, 1, MOD_SHIFT | MOD_NOREPEAT, VK_ESCAPE):
-        log.info("Shift+Esc 登记不上，可能被别的程序占了；要停请运行 python -m pilot.run.guard stop")
-        return
     log.info("按 Shift+Esc 可以停下所有模式")
-    msg = wintypes.MSG()
-    while user32.GetMessageW(ctypes.byref(msg), None, 0, 0) > 0:
-        if msg.message == WM_HOTKEY:
-            stop_all()
+    if not on_shift_esc(stop_all):
+        log.info("界面开着时 Shift+Esc 由界面管，一样能停；没开界面就运行 python -m pilot.run.guard stop")
 
 
 def accounts_to_run() -> list:

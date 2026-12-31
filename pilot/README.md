@@ -95,7 +95,9 @@ python -m pytest tests/pilot
 
 ## 操作界面
 
-先 `pip install PyQt6`，再 `python -m pilot.run.panel`。样子照旧版：左边一框一框的按钮，右边黑底绿字日志。
+先 `pip install PyQt6`，再 `python -m pilot.run.panel`。样子照旧版：左边一框一框的按钮，右边黑底绿字日志，右下角是游戏的实时画面。
+每 5 秒看一次布局：界面在大号的 Pilot 屏、游戏在各自的游戏屏，不在就放回去最大化。Shift+Esc 让所有号马上停。
+启动游戏、刷新登录、仅刷新、仅登录也能用命令：`python -m pilot.run.login open|refresh|restart|login`。
 按钮和分组写在 `data/panel.json`，加按钮不用改代码。
 一个号同时只开一件事；关掉界面，正在跑的模式不会停。
 
