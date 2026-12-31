@@ -16,7 +16,7 @@ import time
 import numpy as np
 
 from pilot.base.clock import beijing_now
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import shared as D
 from pilot.modes.monthly import read_json, write_json
@@ -24,7 +24,7 @@ from pilot.modes.monthly import read_json, write_json
 with open(os.path.join(DATA_DIR, "cdk.json"), encoding="utf-8") as _f:
     DATA = json.load(_f)
 
-STATE = os.path.join(ROOT, "logs", "cdk_state.json")
+STATE = os.path.join(LOGS_DIR, "cdk_state.json")
 ROOM, PANEL, RESULT = DATA["资料室"], DATA["面板"], DATA["结果"]
 
 

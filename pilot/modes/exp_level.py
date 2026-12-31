@@ -21,7 +21,7 @@ import sys
 import time
 
 from pilot.base.clock import beijing_now, nier_day
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance, soft_stop_requested
 from pilot.base.store import read_json, write_json
 from pilot.modes import bag_two, lanlan, release
@@ -68,7 +68,7 @@ def fights_left(lv: int, need: int, per_win: int) -> int:
 # ---------- 进度 ----------
 
 def _state_file() -> str:
-    return os.path.join(ROOT, "logs", f"exp_level_{instance()}.json")
+    return os.path.join(LOGS_DIR, f"exp_level_{instance()}.json")
 
 
 def week_key(now=None) -> str:

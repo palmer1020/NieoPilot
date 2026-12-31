@@ -15,7 +15,7 @@ import time
 
 import numpy as np
 
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR, TEMPLATES_DIR, TESSERACT
 from pilot.base.stop import Stopped, check_stop
 from pilot.base.store import read_json, write_json
 from pilot.modes import shared as D
@@ -25,9 +25,7 @@ with open(os.path.join(DATA_DIR, "weekly.json"), encoding="utf-8") as _f:
     _ALL = json.load(_f)
 BOX, BAG = _ALL["储存箱"], _ALL["精灵包道具页"]
 PANEL = tuple(BOX["面板"])
-TPL_DIR = os.path.join(DATA_DIR, "templates")
-SAMPLES = os.path.join(ROOT, "logs", "box_digits")
-TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+SAMPLES = os.path.join(LOGS_DIR, "box_digits")
 
 # 最近一次用福袋：xy = 上次用掉的那格；not_found = 所有标签都翻过，确实没有
 FUDAI_STATE = {"xy": None, "not_found": False}
@@ -37,7 +35,7 @@ FUDAI_STATE = {"xy": None, "not_found": False}
 
 def load_tpl(name: str):
     """读模板图成 RGB 数组；没有这个文件返回 None。"""
-    path = os.path.join(TPL_DIR, name)
+    path = os.path.join(TEMPLATES_DIR, name)
     if not os.path.isfile(path):
         D.say(f"缺模板图 {name}")
         return None
@@ -188,14 +186,14 @@ def empty_cell(a, x: int, y: int) -> bool:
 
 def fudai_ready() -> bool:
     """福袋模板齐了才敢找；缺了就认不出，不能当成「没有福袋」。"""
-    return os.path.isfile(os.path.join(TPL_DIR, BOX["福袋模板"][0]))
+    return os.path.isfile(os.path.join(TEMPLATES_DIR, BOX["福袋模板"][0]))
 
 
 def fudai_at(a, x: int, y: int) -> bool:
     """这一格是金豆福袋。只认模板：按颜色认会把机械道具当成福袋。"""
     win = np.asarray(a)[y - 36:y + 16, x - 36:x + 36]
     for name in BOX["福袋模板"]:
-        if os.path.isfile(os.path.join(TPL_DIR, name)) and slide(win, load_tpl(name))[0] < 0.03:
+        if os.path.isfile(os.path.join(TEMPLATES_DIR, name)) and slide(win, load_tpl(name))[0] < 0.03:
             return True
     return False
 
@@ -341,7 +339,7 @@ def use_all(name: str = "能量吸收器", limit: int = 60, dry: bool = False) -
     item = BAG["可用"].get(name)
     if item is None:
         return {"used": 0, "left": None, "err": f"不许用「{name}」"}
-    if not all(os.path.isfile(os.path.join(TPL_DIR, item[k])) for k in ("模板", "混淆模板")):
+    if not all(os.path.isfile(os.path.join(TEMPLATES_DIR, item[k])) for k in ("模板", "混淆模板")):
         return {"used": 0, "left": None, "err": f"缺「{name}」或相似道具的模板"}
     used, err, left = 0, None, None
     while used <= limit:
@@ -387,7 +385,7 @@ SL = (53, 41, 28, 16, 3)        # 从个位往前，每位数字的左边。第 
 FIFTH = 0.15                    # 第 5 位贴着图标边，和哪个数字都不够像就当没有
 GW, GH, GR0 = 12, 18, 11        # 一位数字的宽、高、上边
 LR, LC = (9, 31), (52, 58)      # 个位的比对区（行、列）
-DIGIT_FILE = os.path.join(TPL_DIR, "box_digits.npz")
+DIGIT_FILE = os.path.join(TEMPLATES_DIR, "box_digits.npz")
 
 
 def digit_templates():

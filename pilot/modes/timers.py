@@ -21,7 +21,7 @@ import sys
 import time
 
 from pilot.base.clock import BEIJING, last_six_am
-from pilot.base.config import ROOT
+from pilot.base.config import LOGS_DIR
 from pilot.base.stop import Stopped, instance
 from pilot.base.store import read_json, write_json
 from pilot.modes import shared as D
@@ -40,7 +40,7 @@ OFF = False                         # 设成 True 就完全不做
 # ---------- 记录 ----------
 
 def _path() -> str:
-    return os.path.join(ROOT, "logs", f"timers_{instance()}.json")
+    return os.path.join(LOGS_DIR, f"timers_{instance()}.json")
 
 
 def load() -> dict:

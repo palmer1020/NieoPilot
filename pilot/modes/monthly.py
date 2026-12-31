@@ -9,11 +9,11 @@ import datetime as dt
 import os
 
 from pilot.base.clock import beijing_now, nier_day
-from pilot.base.config import ROOT
+from pilot.base.config import LOGS_DIR
 from pilot.base.stop import instance
 from pilot.base.store import read_json, write_json
 
-DIR = os.path.join(ROOT, "logs", "monthly")
+DIR = os.path.join(LOGS_DIR, "monthly")
 START_DAY = {"bee": 28, "capsule": 1, "renew": 1}
 
 

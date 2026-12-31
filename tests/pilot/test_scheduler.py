@@ -38,7 +38,7 @@ def world(monkeypatch, tmp_path):
     w = W()
     w.runs, w.root = [], tmp_path
     monkeypatch.setattr(S, "ROOT", str(tmp_path))
-    monkeypatch.setattr(S, "LOGS", str(tmp_path / "logs"))
+    monkeypatch.setattr(S, "LOGS_DIR", str(tmp_path / "logs"))
     monkeypatch.setattr(S, "STATE", str(tmp_path / "logs" / "state.json"))
     monkeypatch.setattr(lanlan, "DAY_DONE_DIR", str(tmp_path / "day"))
     monkeypatch.setattr(lanlan, "instance", lambda: "main")

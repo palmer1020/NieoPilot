@@ -13,7 +13,7 @@ import time
 import numpy as np
 
 from pilot.base.clock import BEIJING, beijing_now, nier_day
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import dailies
 from pilot.modes import shared as D
@@ -29,7 +29,7 @@ MAX_TRIES = 100
 MAX_S = 3 * 3600
 MAX_NO_ENTRY = 8        # 连续这么多次没进战斗就不再试
 
-DAY_DONE_DIR = os.path.join(ROOT, "logs", "day_done")
+DAY_DONE_DIR = os.path.join(LOGS_DIR, "day_done")
 
 
 # ---------- 日期 ----------

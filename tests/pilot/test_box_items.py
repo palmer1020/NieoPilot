@@ -172,7 +172,7 @@ def test_read_digits_without_tesseract(monkeypatch):
 def test_shifted_template(tmp_path, monkeypatch):
     pytest.importorskip("cv2")
     from PIL import Image
-    monkeypatch.setattr(B, "TPL_DIR", str(tmp_path))
+    monkeypatch.setattr(B, "TEMPLATES_DIR", str(tmp_path))
     monkeypatch.setitem(vars(shared), "say", lambda *a: None)
     patch = np.random.default_rng(0).integers(0, 255, (12, 12, 3), np.uint8)
     Image.fromarray(patch).save(tmp_path / "t.png")

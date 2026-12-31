@@ -17,7 +17,7 @@ import time
 import numpy as np
 
 from pilot.base.clock import beijing_now
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import shared as D
 from pilot.modes.box_items import FUDAI_STATE, fudai_ready, read_digits, shifted_template, use_fudai
@@ -29,7 +29,7 @@ QTY, LAB, SUKE, GOLD, JIASI = DATA["数量框"], DATA["实验室"], DATA["苏克
 TPL, ONE_OK = DATA["模板位置"], DATA["单键确认"]
 CARD_PRICE, CARD_CAP = LAB["牌单价"], LAB["一次最多买"]
 
-WEEK_DIR = os.path.join(ROOT, "logs", "week_done")
+WEEK_DIR = os.path.join(LOGS_DIR, "week_done")
 STEP_NAMES = ("放生", "金豆福袋", "用福袋", "瞭望露台金豆", "苏克金豆", "贾斯汀")
 RELEASE_CATS = ("超能系", "机械系")     # 暗影系留到扭蛋之后，和扭出来的一起放
 

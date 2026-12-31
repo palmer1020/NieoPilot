@@ -17,7 +17,7 @@ import time
 
 from pilot.base import online_timer, process
 from pilot.base.clock import beijing_now, nier_day
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR, ROOT
 from pilot.base.stop import instance, soft_stop_file, stop_file
 from pilot.base.store import read_json, write_json
 from pilot.modes import master_cup, weekly
@@ -29,9 +29,8 @@ with open(os.path.join(DATA_DIR, "schedule.json"), encoding="utf-8") as _f:
 INST = instance()
 PLAN = _ALL[INST]
 COMMANDS = _ALL["命令"]
-LOGS = os.path.join(ROOT, "logs")
-LOCK = os.path.join(LOGS, f"day_scheduler_{INST}.lock")
-STATE = os.path.join(LOGS, f"day_scheduler_{INST}.json")    # 正在跑的那个，重启排程后接着管
+LOCK = os.path.join(LOGS_DIR, f"day_scheduler_{INST}.lock")
+STATE = os.path.join(LOGS_DIR, f"day_scheduler_{INST}.json")    # 正在跑的那个，重启排程后接着管
 MINE = "排程"                       # 写在停止文件里，只删自己建的
 HOLD, HOLD_END = "等你操作", "玩奖金框没了"
 SILENT_S = 600                      # 模式这么久一行日志都没有，算卡死
@@ -192,7 +191,7 @@ class Child:
 
 
 def launch(name: str, argv) -> Child:
-    path = os.path.join(LOGS, f"sup_{INST}_{name}_{beijing_now():%m%d_%H%M%S}.txt")
+    path = os.path.join(LOGS_DIR, f"sup_{INST}_{name}_{beijing_now():%m%d_%H%M%S}.txt")
     c = Child(name, process.start(argv, INST, path), path)
     write_json(STATE, {"name": name, "pid": c.proc.pid, "started": c.proc.started, "log": path})
     say(f"开始 {name}，日志 {os.path.basename(path)}")
@@ -392,7 +391,7 @@ def show_plan(now=None) -> list:
 
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
-    os.makedirs(LOGS, exist_ok=True)
+    os.makedirs(LOGS_DIR, exist_ok=True)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     if argv == ["plan"]:
@@ -403,7 +402,7 @@ def main(argv=None) -> int:
         print("用法：python -m pilot.run.day_scheduler [plan]")
         return 2
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", handlers=[
-        logging.StreamHandler(sys.stdout), logging.FileHandler(os.path.join(LOGS, f"day_scheduler_{INST}.txt"), encoding="utf-8")])
+        logging.StreamHandler(sys.stdout), logging.FileHandler(os.path.join(LOGS_DIR, f"day_scheduler_{INST}.txt"), encoding="utf-8")])
     if not process.only_one(LOCK):
         say("排程已经在跑了")
         return 0
