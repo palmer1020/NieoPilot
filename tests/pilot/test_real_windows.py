@@ -104,6 +104,8 @@ def test_layout_guard_on_a_real_window(blue_window):
 
     displays = screens.monitors()
     i = screens.monitor_of(displays[0]["monitor"], displays)
+    win32gui.ShowWindow(blue_window.hwnd, win32con.SW_RESTORE)      # 前面的用例可能留它最大化着
+    blue_window.redraw()
     assert not screens._in_place(blue_window.hwnd, i, displays)
     screens._maximize_on(blue_window.hwnd, displays[i])
     blue_window.redraw()

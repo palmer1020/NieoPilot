@@ -109,9 +109,9 @@ class Panel(QWidget):
         capture = FastGrab(window)
         while not self.closing:
             time.sleep(PREVIEW_S)
-            if not self.chk_canvas.isChecked() or self.isMinimized():
-                continue
             try:
+                if self.closing or not self.chk_canvas.isChecked() or self.isMinimized():
+                    continue
                 window.hwnd = panel.game_hwnd(self.inst)
                 if not window.hwnd:
                     self.frame.emit(None)
