@@ -1,4 +1,5 @@
 import datetime as dt
+import os
 
 import pytest
 
@@ -38,11 +39,21 @@ def test_soft_stop_does_not_raise(tmp_path, monkeypatch):
     stop.check_stop()
 
 
-def test_game_path_order(tmp_path):
-    a, b = tmp_path / "a.exe", tmp_path / "b.exe"
-    a.touch()
-    b.touch()
-    assert config.game_path({"game_path": str(b)}, {"NIEO_GAME_PATH": str(a)}) == str(a)
-    assert config.game_path({"game_path": str(b)}, {}) == str(b)
-    with pytest.raises(FileNotFoundError):
-        config.game_path({}, {})
+def test_one_nieo_folder_decides_every_game_path(tmp_path, monkeypatch):
+    def install(folder):
+        (folder / "NieoGame").mkdir(parents=True)
+        (folder / "NieoGame" / "Nieo.exe").touch()
+        return str(folder)
+
+    chosen, around = install(tmp_path / "自选"), install(tmp_path / "放Pilot的")
+    usual = install(tmp_path / "Programs" / "nieo")
+    env, inside = {"LOCALAPPDATA": str(tmp_path)}, os.path.join(around, "NieoPilot")
+    assert config.nieo_dir({"nieo": chosen}, env, inside) == chosen
+    assert config.nieo_dir({}, env, inside) == around
+    assert config.nieo_dir({}, env, str(tmp_path / "别处" / "NieoPilot")) == usual
+    with pytest.raises(FileNotFoundError, match="写错"):        # 写了就只认它，不悄悄换成别的游戏
+        config.nieo_dir({"nieo": str(tmp_path / "写错")}, env, inside)
+
+    monkeypatch.setattr(config, "load_local", lambda: {"nieo": chosen})
+    assert config.game_path() == os.path.join(chosen, "NieoGame", "Nieo.exe")
+    assert config.resource_dir() == os.path.join(chosen, "NieoGame", "NieoData", "resource")

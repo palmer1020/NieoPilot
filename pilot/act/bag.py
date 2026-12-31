@@ -8,7 +8,7 @@ import numpy as np
 
 from pilot.act.dialogs import clear_dialogs
 from pilot.act.screen import ck, grab, save, say, wait
-from pilot.base.config import ROOT
+from pilot.base.config import LOGS_DIR
 from pilot.base.stop import instance
 from pilot.see.colors import PAL, avatar_counts
 from pilot.see.dialogs import dlg
@@ -228,7 +228,7 @@ def recover_if_needed(force: bool = False) -> bool:
 
 def pp_file() -> str:
     """斯特尔技能三、四用了几次。各号一份。"""
-    return os.path.join(ROOT, "logs", f"pp_{instance()}.json")
+    return os.path.join(LOGS_DIR, f"pp_{instance()}.json")
 
 
 def reset_stel_pp() -> None:

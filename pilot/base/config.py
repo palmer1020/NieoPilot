@@ -1,11 +1,26 @@
-"""路径和画布尺寸。每台电脑不同的东西写在 pilot/local.json（不提交）。"""
+"""所有路径和画布尺寸都在这里，别的文件只引用，不自己拼。
+
+随电脑变的只有一个：nieo 文件夹，里面有 NieoGame，Pilot 也可以放进去。游戏程序和游戏资源都从它推。
+"""
 import json
 import os
 
 PILOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOT = os.path.dirname(PILOT_DIR)
 DATA_DIR = os.path.join(PILOT_DIR, "data")
+POINTS_DIR = os.path.join(DATA_DIR, "points")
+MAPS_DIR = os.path.join(DATA_DIR, "maps")
+TEMPLATES_DIR = os.path.join(DATA_DIR, "templates")
+LOGS_DIR = os.path.join(ROOT, "logs")
+SHOT_DIR = os.path.join(ROOT, "screenshots")
+
+# 本机才有、不提交的
 LOCAL_FILE = os.path.join(PILOT_DIR, "local.json")
+LOCAL_DIR = os.path.join(PILOT_DIR, "local")
+
+# 游戏和认字软件自己定的位置，每台电脑都一样
+GAME_LOG_DIR = os.path.join(os.environ.get("LOCALAPPDATA", ""), "nieo", "log")
+TESSERACT = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 
 WINDOW_TITLE = "尼尔号"
 GAME_LOGIC_W = 1200
@@ -20,18 +35,24 @@ def load_local(path: str = LOCAL_FILE) -> dict:
         return json.load(f)
 
 
-def game_path(local=None, env=None) -> str:
-    """Nieo.exe 的位置：环境变量 NIEO_GAME_PATH > local.json 的 game_path > 常见安装位置。都不存在时抛错。"""
+def nieo_dir(local=None, env=None, root: str = ROOT) -> str:
+    """nieo 文件夹。local.json 写了 "nieo" 就只认它；没写就看 Pilot 是不是放在里面，再看默认安装位置。"""
     local = load_local() if local is None else local
     env = os.environ if env is None else env
-    programs = os.path.join(env.get("LOCALAPPDATA", ""), "Programs")
-    candidates = [
-        env.get("NIEO_GAME_PATH", "").strip().strip('"'),
-        local.get("game_path", ""),
-        os.path.join(programs, "nieo", "NieoGame", "Nieo.exe"),
-        os.path.join(programs, "NewNieo", "NewNieoGame", "Nieo.exe"),
-    ]
-    for path in candidates:
-        if path and os.path.isfile(path):
-            return os.path.abspath(path)
-    raise FileNotFoundError("找不到 Nieo.exe，请在 pilot/local.json 里写 game_path")
+    if local.get("nieo"):
+        places = [local["nieo"]]
+    else:
+        places = [os.path.dirname(root), os.path.join(env.get("LOCALAPPDATA", ""), "Programs", "nieo")]
+    for place in places:
+        if os.path.isfile(os.path.join(place, "NieoGame", "Nieo.exe")):
+            return os.path.abspath(place)
+    raise FileNotFoundError(f"这里没有 NieoGame\\Nieo.exe：{'、'.join(places)}。请在 pilot/local.json 里写 nieo 文件夹的位置")
+
+
+def game_path() -> str:
+    return os.path.join(nieo_dir(), "NieoGame", "Nieo.exe")
+
+
+def resource_dir() -> str:
+    """游戏资源，所有 swf 都在这下面。"""
+    return os.path.join(nieo_dir(), "NieoGame", "NieoData", "resource")

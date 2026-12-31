@@ -5,10 +5,9 @@ from typing import Optional, Tuple
 
 import numpy as np
 
-from pilot.base.config import DATA_DIR
+from pilot.base.config import TEMPLATES_DIR
 
 log = logging.getLogger("pilot")
-TEMPLATES_DIR = os.path.join(DATA_DIR, "templates")
 _templates: dict = {}
 
 
