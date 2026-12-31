@@ -17,7 +17,7 @@ from pilot.act.bag import check_bags
 from pilot.act.dialogs import clear_dialogs
 from pilot.act.screen import ck, click, grab, last_map, reader, save, say
 from pilot.base.clock import last_six_am
-from pilot.base.config import LOCAL_DIR, LOGS_DIR, ROOT
+from pilot.base.config import LOCAL_DIR, LOGS_DIR
 from pilot.base.log_lines import connection_timed_out, line_has_login_swf
 from pilot.base.pet_swf import PetSwf
 from pilot.base.points import point
@@ -57,7 +57,7 @@ def _server_digit() -> int:
 def _local_image(name: str):
     path = os.path.join(LOCAL_DIR, name)
     if not os.path.isfile(path):
-        say(f"缺 {path}，先截好这张图")
+        say(f"缺 pilot/local/{name}，先截好这张图")
         return None
     return load_image(path)
 
