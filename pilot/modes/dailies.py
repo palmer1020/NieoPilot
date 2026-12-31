@@ -581,7 +581,7 @@ def a_karan() -> bool:
     if not D.goto_other_galaxy("卡兰星系", "艾迪星", 325):
         return False
     ok = ore(325, "黄晶矿", to=20)
-    if not D.goto_planet("新地图.卡兰星系.尼古尔星", 328):
+    if not D.goto_planet("新地图.卡兰星系.斯科尔星", 328):
         return False
     ok = ore(328, "甲烷", to=20) and ok
     return bool(D.goto_planet("新地图.卡兰星系.普雷空间站", 333) and go(333, 339) and pray_arrows() and ok)
