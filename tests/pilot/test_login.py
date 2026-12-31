@@ -119,9 +119,12 @@ def test_server_down_does_not_restart_again(game, images, page):
 def test_reconnect_order(monkeypatch):
     did = []
     monkeypatch.setattr(login, "refresh_to_shield", lambda: did.append("刷新") or True)
-    monkeypatch.setattr(login, "prep_pets", lambda **k: did.append(("背包", k["follow"])) or True)
+    monkeypatch.setattr(login, "check_bags", lambda **k: did.append(("背包", k["follow"])) or True)
     assert login.reconnect(after_follow=lambda: did.append("计时"))
     assert did == ["刷新", ("背包", "鱼龙王"), "计时"]
+    did.clear()
+    assert login.mode_start()
+    assert did == ["刷新", ("背包", "鱼龙王")]
     did.clear()
     assert not login.reconnect(check=lambda: "缺东西", tries=2)
     assert did == ["刷新", "刷新"]

@@ -13,7 +13,7 @@ from typing import Optional
 import numpy as np
 
 from pilot.act import screen
-from pilot.act.bag import prep_pets
+from pilot.act.bag import check_bags
 from pilot.act.dialogs import clear_dialogs
 from pilot.act.screen import ck, click, grab, last_map, reader, save, say
 from pilot.base.clock import last_six_am
@@ -279,10 +279,11 @@ def refresh_to_shield(max_retries: int = 3) -> bool:
 a_refresh = refresh_to_shield
 
 
-def reconnect(lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙王", heal=(), bag: int = 1,
+def reconnect(lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙王", heal=(), bag2: bool = False, repair=None,
               check=None, tries: int = 1, after_follow=None) -> bool:
-    """所有模式刷新重连都走这里：刷新登录，再开一次背包做完恢复、首发、跟随。
+    """所有模式开局和刷新重连都走这里：刷新登录，再开一次背包核对、恢复、首发、跟随（bag.check_bags）。
 
+    bag2=True：这个模式要用背包二，先核对它；repair 见 check_bags。
     check() 返回缺的东西就再刷新，最多 tries 次。after_follow() 是跟随之后要插进来做的事（元神、孵化到点）。
     lead、follow、heal 都不给就只刷新，不开背包。
     """
@@ -295,16 +296,16 @@ def reconnect(lead: Optional[str] = "斯特尔", follow: Optional[str] = "鱼龙
         say(f"重连后检查不过：{missing}")
     else:
         return False
-    if (lead or follow or heal) and not prep_pets(bag=bag, heal=heal, lead=lead, follow=follow):
+    if (lead or follow or heal) and not check_bags(heal=heal, lead=lead, follow=follow, bag2=bag2, repair=repair):
         return False
     if follow and after_follow:
         after_follow()
     return True
 
 
-def mode_start(follow: str = "鱼龙王") -> bool:
-    """每个模式的开头：刷新登录，背包一，跟随。"""
-    return reconnect(lead=None, follow=follow)
+def mode_start(follow: str = "鱼龙王", **kw) -> bool:
+    """每个模式的开头：刷新登录，核对背包，斯特尔首发，跟随。"""
+    return reconnect(follow=follow, **kw)
 
 
 def _mark_path() -> str:
