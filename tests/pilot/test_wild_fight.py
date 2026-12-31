@@ -305,7 +305,7 @@ def test_turn_after_own_switch_not_lost(start):
     def on_round(rnd):
         did.append(rnd)
         if rnd == 1:
-            f._switched = f._turn_over = True         # switch_to 里倒计时走掉过，返回时已经是新回合
+            f._turn_over = True         # switch_to 里倒计时走掉过，返回时已经是新回合
             return True
         return f.skill(4)
 
