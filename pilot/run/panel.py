@@ -6,9 +6,10 @@
 """
 import json
 import os
+import time
 from typing import List, Optional
 
-from pilot.base import accounts, process
+from pilot.base import accounts, process, screens
 from pilot.base.clock import beijing_now
 from pilot.base.config import DATA_DIR, LOGS_DIR as LOGS
 from pilot.base.stop import soft_stop_file, stop_file
@@ -106,6 +107,19 @@ def stop(inst: str, soft: bool) -> str:
     return f"{NAMES[inst]}" + ("打完这一场就停" if soft else "马上停")
 
 
+_hold_until = 0.0       # 在这之前不收停止文件
+
+
+def stop_all() -> None:
+    """Shift+Esc：所有号马上停，不是界面开的也停。停止文件留 3 秒让它们都看到，之后由 tidy 收走。"""
+    global _hold_until
+    _hold_until = time.time() + 3
+    for inst in NAMES:
+        for p in _keepers(inst):
+            p.kill()
+        _put(stop_file(inst))
+
+
 def clear_stops(inst: str) -> str:
     for path in (stop_file(inst), soft_stop_file(inst)):
         if os.path.exists(path):
@@ -115,7 +129,7 @@ def clear_stops(inst: str) -> str:
 
 def tidy(inst: str) -> None:
     """停好以后收走界面自己建的停止文件，免得下次一开就停。"""
-    if not busy(inst):
+    if time.time() >= _hold_until and not busy(inst):
         for path in (stop_file(inst), soft_stop_file(inst)):
             if os.path.exists(path):
                 with open(path, encoding="utf-8", errors="ignore") as f:
@@ -146,6 +160,20 @@ def game_log_path(inst: str) -> Optional[str]:
     """这个号的游戏日志。只看登记，不去认窗口，免得替别的号登记。"""
     pid = accounts.registry().get(inst)
     return accounts.log_for_pid(pid) if pid else None
+
+
+def game_hwnd(inst: str) -> int:
+    """这个号的游戏窗口。只看登记，没有返回 0。"""
+    pid = accounts.registry().get(inst)
+    return next((h for h, p, _rect in accounts.game_windows() if p == pid), 0)
+
+
+def layout(own_hwnd: int) -> List[str]:
+    """界面放大号的 Pilot 屏，各号的游戏放各自的游戏屏。"""
+    displays = screens.monitors()
+    windows = [("Pilot", own_hwnd, screens.slots_for("main", displays)[0])]
+    windows += [(f"{name}的游戏", game_hwnd(inst), screens.slots_for(inst, displays)[1]) for inst, name in NAMES.items()]
+    return screens.enforce_layout(windows)
 
 
 def main() -> None:

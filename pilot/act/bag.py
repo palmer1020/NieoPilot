@@ -268,10 +268,9 @@ def follow_slot(slot: int) -> bool:
         ck("精灵背包.身边跟随")
         if wait(lambda a: not bag_is_open(a), to) is not None:
             return True
-    say("点了身边跟随，背包没关")
+    say("点了身边跟随，背包没关，点 X 关")
     save("follow_fail")
-    close_bag()
-    return False
+    return close_bag()
 
 
 def follow(pet: str = "鱼龙王", bag: Optional[int] = 1) -> bool:

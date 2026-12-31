@@ -3,7 +3,7 @@
 两样东西每台电脑自己截，放在 pilot/local/（不提交）：
   accounts/<号>.png        选账号页上，这个号卡片顶部的米米号那一小块
   server_digit_<编号>.png  选服务器页上，服务器编号那个数字
-没有对应的图就不点，这次登录算失败，不会登错号。
+缺卡片图就不点，这次登录算失败，不会登错号。缺 3 号服的数字图就选第一个位置。
 """
 import datetime as dt
 import os
@@ -111,11 +111,12 @@ def _server_page(a) -> bool:
 
 
 def _find_server(to: float = 4.0) -> Optional[str]:
-    """写着本号服务器编号的是哪个位置。列表出来时有动画，所以多看几次。"""
+    """写着本号服务器编号的是哪个位置。列表出来时有动画，所以多看几次。认不出 3 号服就用第一个位置，别的服不点。"""
+    default = SERVER_KEYS[0] if _server_digit() == 3 else None
     digit = _local_image(f"server_digit_{_server_digit()}.png")
     if digit is None:
         save("login_server_fail")
-        return None
+        return default
     h, w = digit.shape[:2]
     t = screen.Timer(to)
     while t.left() > 0:
@@ -128,7 +129,7 @@ def _find_server(to: float = 4.0) -> Optional[str]:
         if first >= 0.8 or (first >= 0.65 and first - second >= 0.1):      # 低画质时数字会糊
             return SERVER_KEYS[scores.index(first)]
     say(f"认不出 {_server_digit()} 号服，分数 {[round(s, 2) for s in scores]}，截图 {save('login_server_fail')}")
-    return None
+    return default
 
 
 def _to_server_page(log, net) -> Optional[str]:
@@ -223,7 +224,8 @@ def login_only() -> bool:
     return True
 
 
-def _restart_to_login() -> bool:
+def refresh_only() -> bool:
+    """仅刷新：重启游戏，停在登录页。"""
     g = screen.game()
     if g.window.find_window():
         grab()
@@ -266,7 +268,7 @@ def refresh_to_shield(max_retries: int = 3) -> bool:
     for k in range(max_retries + 1):
         check_stop("刷新登录")
         try:
-            if _restart_to_login() and login_only():
+            if refresh_only() and login_only():
                 mark_refreshed()
                 return True
         except ServerDown:
