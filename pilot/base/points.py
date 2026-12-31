@@ -4,9 +4,8 @@ import json
 import os
 from typing import Tuple
 
-from pilot.base.config import DATA_DIR
+from pilot.base.config import POINTS_DIR
 
-POINTS_DIR = os.path.join(DATA_DIR, "points")
 
 
 @functools.lru_cache(maxsize=None)

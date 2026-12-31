@@ -71,15 +71,20 @@ python -m pytest tests/pilot
 
 ## 本机配置
 
-每台电脑不同的东西写在 `pilot/local.json`，它不会被提交。三项都可以不写：
+每台电脑不同的东西写在 `pilot/local.json`，它不会被提交。都可以不写：
 
 ```json
 {
-  "game_path": "C:\\路径\\Nieo.exe",
+  "nieo": "C:\\路径\\nieo",
   "uids": {"main": "大号米米号", "alt": "小号米米号"},
   "screens": {"main": {"pilot": "\\\\.\\DISPLAY1", "game": "\\\\.\\DISPLAY2"}}
 }
 ```
+
+`nieo` 是装着 `NieoGame` 的那个文件夹，游戏程序和 `NieoGame\NieoData\resource` 都从它推。
+把 Pilot 也放进这个文件夹，或者游戏就在 `%LOCALAPPDATA%\Programs\nieo`，就不用写。
+界面第一次打开时如果找不到游戏，会弹出选文件夹的框，选完自动记进 `local.json`；以后要换，点「定位游戏」。
+其他路径全在 `base/config.py`，别的文件只引用，不自己拼。
 
 登录还要两种在本机截的小图，放在 `pilot/local/`，也不会被提交。没有就不点，登录算失败：
 
@@ -90,7 +95,8 @@ python -m pytest tests/pilot
 
 ## 操作界面
 
-`python -m pilot.run.panel`。选号、点按钮开模式、看日志、停。按钮写在 `data/panel.json`，加按钮不用改代码。
+先 `pip install PyQt6`，再 `python -m pilot.run.panel`。样子照旧版：左边一框一框的按钮，右边黑底绿字日志。
+按钮和分组写在 `data/panel.json`，加按钮不用改代码。
 一个号同时只开一件事；关掉界面，正在跑的模式不会停。
 
 ## 收 QQ 群里的兑换码

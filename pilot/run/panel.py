@@ -1,4 +1,4 @@
-"""操作界面：选号，点按钮开模式，看日志，停。按钮在 pilot/data/panel.json。
+"""操作界面：选号，点按钮开模式，看日志，停。按钮在 pilot/data/panel.json，窗口在 panel_window.py。
 
     python -m pilot.run.panel
 
@@ -8,13 +8,12 @@ import json
 import os
 from typing import List, Optional
 
-from pilot.base import process
+from pilot.base import accounts, process
 from pilot.base.clock import beijing_now
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR as LOGS
 from pilot.base.stop import soft_stop_file, stop_file
 from pilot.base.store import read_json, write_json
 
-LOGS = os.path.join(ROOT, "logs")
 NAMES = {"main": "大号", "alt": "小号", "alt3": "小小号"}
 MINE = "界面"           # 写在停止文件里，只删自己建的
 TAIL = 20000            # 日志显示最后这么多字节
@@ -23,6 +22,15 @@ TAIL = 20000            # 日志显示最后这么多字节
 def buttons(inst: str) -> List[dict]:
     with open(os.path.join(DATA_DIR, "panel.json"), encoding="utf-8") as f:
         return [b for b in json.load(f)["按钮"] if inst in b.get("号", NAMES)]
+
+
+def groups() -> List[tuple]:
+    """[(框名, 按钮)]，按 panel.json 的分组排；没写进分组的归到「其他」。"""
+    with open(os.path.join(DATA_DIR, "panel.json"), encoding="utf-8") as f:
+        data = json.load(f)
+    left = {b["名"]: b for b in data["按钮"]}
+    out = [(title, [left.pop(n) for n in names if n in left]) for title, names in data["分组"].items()]
+    return [(title, bs) for title, bs in out + [("其他", list(left.values()))] if bs]
 
 
 def _state(inst: str) -> str:
@@ -116,78 +124,34 @@ def tidy(inst: str) -> None:
                     os.remove(path)
 
 
-def log_tail(inst: str) -> str:
-    """在跑的那个模式的日志末尾；排程开的模式看排程记的日志。"""
+def log_path(inst: str) -> str:
+    """在跑的那个模式的日志；排程开的模式看排程记的日志。"""
     path = read_json(_state(inst)).get("log", "")
     if inst == "main" and _keepers(inst):
         path = read_json(os.path.join(LOGS, "day_scheduler.json")).get("log") or path
-    if not os.path.isfile(path):
+    return path if os.path.isfile(path) else ""
+
+
+def log_tail(inst: str, since: int = 0) -> str:
+    """日志末尾，since 是从第几个字节以后才要。"""
+    path = log_path(inst)
+    if not path:
         return ""
     with open(path, "rb") as f:
-        f.seek(max(0, os.path.getsize(path) - TAIL))
+        f.seek(max(since, os.path.getsize(path) - TAIL))
         return f.read().decode("utf-8", "ignore")
 
 
-class Panel:
-    def __init__(self, root):
-        import tkinter as tk
-        from tkinter import ttk
-
-        self.root, self.shown = root, None
-        root.title("NieoPilot")
-        root.geometry("760x560")
-        self.inst, self.said = tk.StringVar(value="main"), tk.StringVar()
-        top = ttk.Frame(root, padding=8)
-        top.pack(fill="x")
-        for inst, name in NAMES.items():
-            ttk.Radiobutton(top, text=name, value=inst, variable=self.inst, command=self.rebuild).pack(side="left", padx=4)
-        ttk.Button(top, text="马上停", command=lambda: self.say(stop(self.inst.get(), False))).pack(side="right")
-        ttk.Button(top, text="打完这场停", command=lambda: self.say(stop(self.inst.get(), True))).pack(side="right", padx=4)
-        ttk.Button(top, text="删停止文件", command=lambda: self.say(clear_stops(self.inst.get()))).pack(side="right")
-        self.grid = ttk.Frame(root, padding=8)
-        self.grid.pack(fill="x")
-        ttk.Label(root, textvariable=self.said, padding=8).pack(fill="x")
-        self.text = tk.Text(root, wrap="none", state="disabled", font=("Consolas", 10))
-        self.text.pack(fill="both", expand=True, padx=8, pady=8)
-        self.rebuild()
-        self.refresh()
-
-    def say(self, words: str) -> None:
-        self.said.set(words)
-
-    def rebuild(self) -> None:
-        """换号时重摆按钮。"""
-        from tkinter import ttk
-
-        for w in self.grid.winfo_children():
-            w.destroy()
-        for i, b in enumerate(buttons(self.inst.get())):
-            ttk.Button(self.grid, text=b["名"], command=lambda b=b: self.say(start(self.inst.get(), b))).grid(
-                row=i // 5, column=i % 5, padx=4, pady=4, sticky="ew")
-        self.say("")
-
-    def refresh(self) -> None:
-        inst = self.inst.get()
-        tidy(inst)
-        now = busy(inst)
-        self.root.title(f"NieoPilot · {NAMES[inst]} · {now or '空闲'}")
-        text = log_tail(inst)
-        if text != self.shown:
-            self.shown = text
-            self.text.configure(state="normal")
-            self.text.delete("1.0", "end")
-            self.text.insert("end", text)
-            self.text.see("end")
-            self.text.configure(state="disabled")
-        self.root.after(1000, self.refresh)
+def game_log_path(inst: str) -> Optional[str]:
+    """这个号的游戏日志。只看登记，不去认窗口，免得替别的号登记。"""
+    pid = accounts.registry().get(inst)
+    return accounts.log_for_pid(pid) if pid else None
 
 
 def main() -> None:
-    import tkinter as tk
+    from pilot.run.panel_window import show
 
-    root = tk.Tk()
-    Panel(root)
-    root.mainloop()
+    show()
 
 
 if __name__ == "__main__":
