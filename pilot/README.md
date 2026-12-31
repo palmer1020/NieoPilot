@@ -71,7 +71,8 @@ python -m pytest tests/pilot
 
 ## 操作界面
 
-`python -m pilot.run.panel`。选号、点按钮开模式、看日志、停。按钮写在 `data/panel.json`，加按钮不用改代码。
+先 `pip install PyQt6`，再 `python -m pilot.run.panel`。样子照旧版：左边一框一框的按钮，右边黑底绿字日志。
+按钮和分组写在 `data/panel.json`，加按钮不用改代码。
 一个号同时只开一件事；关掉界面，正在跑的模式不会停。
 
 ## 收 QQ 群里的兑换码
