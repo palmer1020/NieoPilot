@@ -11,7 +11,6 @@ def fast(game, monkeypatch):
     monkeypatch.setattr("time.sleep", lambda s: now.__setitem__(0, now[0] + max(s, 0.01)))
     monkeypatch.setattr(I, "_put_cursor", lambda x, y: game.cursor.append((x, y)))
     monkeypatch.setattr(I, "_cursor_in_game", lambda: False)
-    monkeypatch.setattr(I, "_idle_s", lambda: 99)
     monkeypatch.setattr(game.log._changed, "wait", lambda t=None: now.__setitem__(0, now[0] + t))    # 等日志也走假时间
     game.cursor, game.drags, game.now = [], [], now
     game.mouse.drag_background = lambda *a, **k: (game.drags.append(a), game.on_drag(*a))
@@ -61,10 +60,12 @@ def test_gem(fast):
     assert fast.drags == [(*I.GEM_FROM, *I.GEM_TO)] * 2 and fast.clicks == [I.HOLE] and fast.cursor
 
 
-def test_statues(fast):
+def test_statues(fast, monkeypatch):
+    """真鼠标已经在游戏里就不动它。"""
+    monkeypatch.setattr(I, "_cursor_in_game", lambda: True)
     fast.on_drag = lambda *a: len(fast.drags) == 6 and fast.enter_map(327)
     assert I.run_step(326, 327)
-    assert fast.cursor == [d[2:] for d in fast.drags] and len(fast.drags) == 6
+    assert not fast.cursor and len(fast.drags) == 6
 
 
 def test_unknown(fast):

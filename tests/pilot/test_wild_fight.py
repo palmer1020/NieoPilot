@@ -102,11 +102,12 @@ def test_escape_when_pp_used_up(start):
     assert f.run() == 320 and b.did == ["逃跑"]
 
 
-def test_potion_when_skill_grey(start):
-    """那格灰了就喝药，下回合再出；喝药那次不算用了技能。"""
+@pytest.mark.parametrize("blue", [False, True])
+def test_potion_when_no_pp(start, blue):
+    """那格灰了，或者蓝着但点了没反应，就喝药，下回合再出；喝药那次不算用了技能。"""
     pp = {3: 0, 4: 0}
     b, f = start("紫", pp=pp)
-    b.no_pp = {4}
+    b.no_pp, b.no_pp_blue = {4}, blue
     assert f.run() == 320 and b.did == ["活力药剂", (S, 4)] and pp[4] == 1
 
 

@@ -32,6 +32,7 @@ class FakeBattle:
         self.picked = None
         self.capsules = ["蓝", "紫", "绿", "橙", "黄"]
         self.no_pp = set()              # 没 PP 的技能
+        self.no_pp_blue = False         # 没 PP 的格子还是蓝的
         self.turn_at = self.t           # 这回合从什么时候开始；None 是在等
         self.next = None                # (什么时候, 做什么)
         self.box = None
@@ -197,7 +198,7 @@ class FakeBattle:
                 g.paint((x - 12, 538, x + 12, 553), PAL[self.team[i]])
         elif self.panel == "skill":
             for i, b in enumerate(V.SKILL_BOXES):
-                g.paint(b, BLUE if ready and not dead and i + 1 not in self.no_pp else GREY)
+                g.paint(b, BLUE if ready and not dead and (self.no_pp_blue or i + 1 not in self.no_pp) else GREY)
         else:
             if self.panel == "item":
                 g.paint((420, 575, 440, 595), (220, 60, 60))

@@ -17,7 +17,6 @@ from pilot.see.probes import mean_rgb
 PUMP, PILLAR_BOX = (260, 362), (245, 140, 275, 200)         # 云霄星 25：红盖圆顶，和它正上方的柱子
 GEM_BOX, HOLE_BOX = (470, 395, 506, 425), (560, 440, 650, 500)
 GEM_FROM, GEM_TO, HOLE = (488, 410), (598, 462), (607, 504)
-IDLE_S, IDLE_MAX_S = 20.0, 120.0
 
 
 def in_a_row(f, need: int, to: float, dt: float = 0.15) -> bool:
@@ -62,14 +61,6 @@ def _idle_s() -> float:
     import win32api
 
     return ((win32api.GetTickCount() - win32api.GetLastInputInfo()) & 0xFFFFFFFF) / 1000
-
-
-def wait_idle() -> None:
-    """拖动时有人动鼠标会拖歪，所以先等没人用电脑。最多等 IDLE_MAX_S 秒。"""
-    t = Timer(IDLE_MAX_S)
-    while _idle_s() < IDLE_S and t.left() > 0:
-        check_stop("等没人用鼠标")
-        time.sleep(1)
 
 
 # ---------------------------------------------------------------- 各处机关
@@ -141,17 +132,15 @@ def mystery_passage_to_square() -> bool:
 def wusuo_326_to_327() -> bool:
     """326 → 乌索 327：把三个石像拖回原位。
 
-    石像会落到真鼠标停着的地方，所以每次拖之前先把真鼠标放到终点。
+    和拖宝石一样：后台拖，真鼠标在游戏窗口里就行。
     """
     with open(os.path.join(MAPS_DIR, "new_map.json"), encoding="utf-8") as f:
         spec = json.load(f)["互动前置"]["326→327"]
     for _ in range(2):
-        wait_idle()
         log = reader()
         for src, dst in spec["拖动"]:
-            grab()
+            ensure_cursor_in_game(*src)
             check_stop("拖石像")
-            _put_cursor(*dst)
             screen.game().mouse.drag_background(*src, *dst, steps=50, step_s=0.04)
             if log.wait_map(327, spec["每次拖后等"]):
                 return True

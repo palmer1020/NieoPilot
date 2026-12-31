@@ -148,7 +148,7 @@ class WildFight:
 
     def skill(self, n: int) -> Union[bool, str]:
         """出技能 n。那一格没 PP 时改喝 PP 药，返回 "pp"：技能 n 这回合没出。"""
-        for _ in range(3):
+        for k in range(3):
             if not self._open_panel("对战.切换战斗面板", skill_panel_open):
                 a = self.grab()
                 if skills_all_grey(a) and not own_dead(a):
@@ -166,8 +166,12 @@ class WildFight:
                     return True
                 if not skill_panel_open(self.grab()):
                     break
-            if self._acted():
+            still = skill_panel_open(self.grab())
+            if self._acted(1.2 if still else 3.0):
                 return True
+            if still and k:         # 没 PP 的格子有时还是蓝的，只是点了没反应
+                self.emit(f"技能{NUMBER[n]}点了没反应，当没 PP，喝 PP 药")
+                return "pp" if self.pp_potion() else False
         return False
 
     def _drink(self, name: str) -> bool:
