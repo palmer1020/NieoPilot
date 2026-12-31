@@ -196,3 +196,16 @@ def test_login_commands(game, monkeypatch, capsys):
     assert cmd.main(["refresh"]) == 0 and cmd.main(["login"]) == 1
     names = {b["名"]: b["命令"] for b in panel.buttons("alt")}
     assert names["🔄 刷新登录"] == ["pilot.run.login", "refresh"]
+
+
+def test_layout_leaves_the_panel_alone_on_the_game_screen(monkeypatch):
+    from pilot.base import screens
+
+    seen = []
+    monkeypatch.setattr(screens, "monitors", lambda: [])
+    monkeypatch.setattr(screens, "enforce_layout", lambda windows: seen.append([w[0] for w in windows]) or [])
+    monkeypatch.setattr(panel, "game_hwnd", lambda inst: 0)
+    for slots in ((0, 1), (0, 0)):
+        monkeypatch.setattr(screens, "slots_for", lambda inst, displays, slots=slots: slots)
+        panel.layout(1)
+    assert seen[0][0] == "Pilot" and "Pilot" not in seen[1] and "大号的游戏" in seen[1]

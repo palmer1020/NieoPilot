@@ -169,9 +169,10 @@ def game_hwnd(inst: str) -> int:
 
 
 def layout(own_hwnd: int) -> List[str]:
-    """界面放大号的 Pilot 屏，各号的游戏放各自的游戏屏。"""
+    """界面放大号的 Pilot 屏，各号的游戏放各自的游戏屏。界面和游戏同一块屏时不动界面，免得一直盖住游戏。"""
     displays = screens.monitors()
-    windows = [("Pilot", own_hwnd, screens.slots_for("main", displays)[0])]
+    own, game = screens.slots_for("main", displays)
+    windows = [("Pilot", own_hwnd, own)] if own != game else []
     windows += [(f"{name}的游戏", game_hwnd(inst), screens.slots_for(inst, displays)[1]) for inst, name in NAMES.items()]
     return screens.enforce_layout(windows)
 
