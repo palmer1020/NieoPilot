@@ -1,0 +1,31 @@
+{
+ "说明": "操作界面上的按钮。加按钮只改这里：名字和 python -m 后面的命令。号写了就只有那几个号能点。分组是界面上的框，没写进去的按钮归到「其他」。",
+ "分组": {
+  "基础控制": ["🎮 启动游戏", "🔄 刷新登录", "🔄 仅刷新", "🔑 仅登录", "普通PetSWF", "还原PetSWF", "检查 PetSWF", "看一眼画面"],
+  "📅 日常任务": ["日常", "周本", "大师杯", "元神和孵化", "领兑换码", "收群里的码"],
+  "野外捕捉": ["双塔", "乌索", "埃尔特", "伊特"],
+  "🌊 尼奥模式": ["尼奥", "资源图", "尼奥统计"],
+  "🔄 自动轮换（北京时间）": ["全天自动"]
+ },
+ "按钮": [
+  {"名": "🎮 启动游戏", "命令": ["pilot.run.login", "open"]},
+  {"名": "🔄 刷新登录", "命令": ["pilot.run.login", "refresh"]},
+  {"名": "🔄 仅刷新", "命令": ["pilot.run.login", "restart"]},
+  {"名": "🔑 仅登录", "命令": ["pilot.run.login", "login"]},
+  {"名": "普通PetSWF", "命令": ["pilot.run.pet_swf", "apply"]},
+  {"名": "还原PetSWF", "命令": ["pilot.run.pet_swf", "restore"]},
+  {"名": "全天自动", "命令": ["pilot.run.guard"], "号": ["main"]},
+  {"名": "日常", "命令": ["pilot.modes.dailies"]},
+  {"名": "周本", "命令": ["pilot.modes.weekly", "weekly"]},
+  {"名": "双塔", "命令": ["pilot.run.wild", "rare", "320"]},
+  {"名": "尼奥", "命令": ["pilot.run.wild", "nieo", "10"]},
+  {"名": "乌索", "命令": ["pilot.run.wild", "rare", "327"]},
+  {"名": "埃尔特", "命令": ["pilot.run.wild", "rare", "404"]},
+  {"名": "大师杯", "命令": ["pilot.modes.master_cup", "week"]},
+  {"名": "元神和孵化", "命令": ["pilot.modes.timers", "run"], "号": ["main"]},
+  {"名": "领兑换码", "命令": ["pilot.modes.cdk", "run"]},
+  {"名": "收群里的码", "命令": ["pilot.modes.qq_reader"]},
+  {"名": "看一眼画面", "命令": ["pilot.run.wild", "look"]},
+  {"名": "检查 PetSWF", "命令": ["pilot.run.pet_swf", "check"]}
+ ]
+}
