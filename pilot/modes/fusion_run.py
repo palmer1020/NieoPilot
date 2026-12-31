@@ -16,7 +16,7 @@ import os
 import sys
 import time
 
-from pilot.base.config import ROOT
+from pilot.base.config import LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.base.store import read_json, write_json
 from pilot.modes import base_home, release
@@ -36,7 +36,7 @@ SCREEN = (0, 0, 1200, 700)
 # ---------- 记账 ----------
 
 def _state_file() -> str:
-    return os.path.join(ROOT, "logs", f"fusion_{instance()}.json")
+    return os.path.join(LOGS_DIR, f"fusion_{instance()}.json")
 
 
 def load_state(recipe: str) -> dict:

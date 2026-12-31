@@ -10,14 +10,13 @@ import sys
 import time
 
 from pilot.base.clock import BEIJING, beijing_now, nier_day
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance, soft_stop_requested
 from pilot.modes import lanlan
 from pilot.modes import shared as D
 from pilot.see.battle_view import enemy_hp
 
 PLAN_FILE = os.path.join(DATA_DIR, "master_cup_plan.json")
-LOG_DIR = os.path.join(ROOT, "logs")
 
 TYPES = ["水系", "火系", "草系", "电系", "战斗系", "飞行系", "机械系", "地面系", "冰系"]
 CUP_MAP = 111
@@ -34,7 +33,7 @@ def _file(name: str) -> str:
     """logs 里的记录。小号另存一份，免得测试算进大号的胜场。"""
     inst = instance()
     base, ext = os.path.splitext(name)
-    return os.path.join(LOG_DIR, name if inst == "main" else f"{base}_{inst}{ext}")
+    return os.path.join(LOGS_DIR, name if inst == "main" else f"{base}_{inst}{ext}")
 
 
 def _read(name: str) -> dict:
@@ -46,7 +45,7 @@ def _read(name: str) -> dict:
 
 
 def _write(name: str, data: dict) -> None:
-    os.makedirs(LOG_DIR, exist_ok=True)
+    os.makedirs(LOGS_DIR, exist_ok=True)
     path = _file(name)
     with open(path + ".tmp", "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=1)
@@ -250,7 +249,7 @@ def week_session(max_s: float = WEEK_S) -> dict:
     out = {"won": sum(wins(ws).values()) - before, "left": sum(remaining().values())}
     line = {"time": beijing_now().astimezone(BEIJING).isoformat(timespec="seconds"), "week": ws.isoformat(),
             "ok": ok, **out}
-    os.makedirs(LOG_DIR, exist_ok=True)
+    os.makedirs(LOGS_DIR, exist_ok=True)
     with open(_file("cup_sessions.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(line, ensure_ascii=False) + "\n")
     return out

@@ -9,7 +9,7 @@ import time
 import numpy as np
 
 from pilot.base.clock import beijing_now
-from pilot.base.config import ROOT
+from pilot.base.config import LOGS_DIR
 from pilot.base.stop import check_stop
 from pilot.modes import dailies
 from pilot.modes import shared as D
@@ -231,6 +231,6 @@ def a_swim_game() -> bool:
 
 def _log_trace(trace: list) -> None:
     """鱼的轨迹记到 logs，用来微调点木桩的时机。"""
-    os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
-    with open(os.path.join(ROOT, "logs", "swim_traces.jsonl"), "a", encoding="utf-8") as f:
+    os.makedirs(LOGS_DIR, exist_ok=True)
+    with open(os.path.join(LOGS_DIR, "swim_traces.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps({"t": f"{beijing_now():%m-%d %H:%M}", "trace": trace}, ensure_ascii=False) + "\n")

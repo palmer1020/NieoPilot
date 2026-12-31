@@ -29,7 +29,7 @@ def patch(monkeypatch, **fakes):
 @pytest.fixture(autouse=True)
 def no_sleep(monkeypatch, tmp_path):
     monkeypatch.setattr(F.time, "sleep", lambda s: None)
-    monkeypatch.setattr(R, "ROOT", str(tmp_path))
+    monkeypatch.setattr(R, "LOGS_DIR", str(tmp_path / "logs"))
     monkeypatch.setenv("NIEO_INSTANCE", "alt")
 
 

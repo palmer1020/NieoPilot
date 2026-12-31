@@ -4,10 +4,9 @@ import json
 import os
 from typing import Dict, List, Tuple
 
-from pilot.base.config import DATA_DIR
+from pilot.base.config import MAPS_DIR
 from pilot.see.probes import mean_rgb, near
 
-MAPS_DIR = os.path.join(DATA_DIR, "maps")
 
 
 @functools.lru_cache(maxsize=None)

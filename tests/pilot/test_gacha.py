@@ -26,7 +26,7 @@ class Machine:
         mp.setattr(box_items, "read_digits", lambda a, box, raw=False: self.cards)
         mp.setattr(gacha, "time", SimpleNamespace(time=lambda: self.now, sleep=self.sleep, strftime=lambda f: "t"))
         mp.setattr(gacha, "check_stop", lambda where="": None)
-        mp.setattr(gacha, "LOG_DIR", str(tmp_path))
+        mp.setattr(gacha, "LOGS_DIR", str(tmp_path))
         mp.setattr(gacha, "SKIP_BUY_ONCE", str(tmp_path / "skip.flag"))
         mp.delenv("NIEO_INSTANCE", raising=False)
         mp.delenv("NIEO_NO_RELEASE", raising=False)

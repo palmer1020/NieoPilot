@@ -8,7 +8,7 @@ import os
 import sys
 import time
 
-from pilot.base.config import DATA_DIR
+from pilot.base.config import DATA_DIR, TEMPLATES_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import shared as D
 
@@ -38,7 +38,7 @@ def _until(f, to: float, dt: float = 0.05) -> bool:
 
 def find_tpl(a, name: str, region, score: float = 0.85):
     """在 region 里滑动找模板，返回 (中心x, 中心y, 分数)；没找到或没有模板图时返回 None。"""
-    path = os.path.join(DATA_DIR, "templates", name)
+    path = os.path.join(TEMPLATES_DIR, name)
     if not os.path.isfile(path):
         D.say(f"缺模板图 {name}，当作没找到")
         return None
@@ -677,7 +677,7 @@ def scan_invincible_capsule(close: bool = True) -> tuple:
     a = D.wait(lambda a: find_tpl(a, icon, c["格子区"]) is not None, 3)
     shot = D.save("box_capsules", a if a is not None else D.grab())
     found = a is not None
-    if not found and not os.path.isfile(os.path.join(DATA_DIR, "templates", icon)):
+    if not found and not os.path.isfile(os.path.join(TEMPLATES_DIR, icon)):
         D.say("缺无敌精灵胶囊的图标模板，看不出有没有")
         found = None
     else:

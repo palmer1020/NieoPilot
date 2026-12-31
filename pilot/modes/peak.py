@@ -17,7 +17,7 @@ import subprocess
 import sys
 import time
 
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR, ROOT
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import lanlan
 from pilot.modes import shared as D
@@ -28,8 +28,8 @@ with open(os.path.join(DATA_DIR, "peak.json"), encoding="utf-8") as _f:
 
 XY, LEAD = DATA["坐标"], DATA["首发"]
 STATION, ARENA = 102, 433
-SYNC = os.path.join(ROOT, "logs", "peak")
-RESULTS = os.path.join(ROOT, "logs", "peak_results.jsonl")
+SYNC = os.path.join(LOGS_DIR, "peak")
+RESULTS = os.path.join(LOGS_DIR, "peak_results.jsonl")
 QUEUE_S = 150           # 排队最多等多久
 READY_S = 1200          # 等另一个号准备好
 REFUSED_S = 6           # 点「多精灵」后这么久内弹提示框，就是被拒了
@@ -356,7 +356,7 @@ def both(rounds: int) -> int:
     clear_sync()
     procs = []
     for inst in ("main", "alt"):
-        log = open(os.path.join(ROOT, "logs", f"peak_{inst}_{time.strftime('%m%d_%H%M%S')}.txt"), "w", encoding="utf-8")
+        log = open(os.path.join(LOGS_DIR, f"peak_{inst}_{time.strftime('%m%d_%H%M%S')}.txt"), "w", encoding="utf-8")
         with log:
             procs.append(subprocess.Popen([sys.executable, "-u", "-m", "pilot.modes.peak", "worker", str(rounds)], cwd=ROOT,
                                           env=dict(os.environ, NIEO_INSTANCE=inst), stdout=log, stderr=subprocess.STDOUT))

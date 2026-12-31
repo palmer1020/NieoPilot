@@ -10,11 +10,10 @@ from typing import List, Optional
 
 from pilot.base import accounts, process
 from pilot.base.clock import beijing_now
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR as LOGS
 from pilot.base.stop import soft_stop_file, stop_file
 from pilot.base.store import read_json, write_json
 
-LOGS = os.path.join(ROOT, "logs")
 NAMES = {"main": "大号", "alt": "小号", "alt3": "小小号"}
 MINE = "界面"           # 写在停止文件里，只删自己建的
 TAIL = 20000            # 日志显示最后这么多字节

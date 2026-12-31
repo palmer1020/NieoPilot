@@ -13,11 +13,10 @@ import threading
 import time
 
 from pilot.base import process
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import stop_file
 
-LOGS = os.path.join(ROOT, "logs")
-LOCK = os.path.join(LOGS, "guard.lock")
+LOCK = os.path.join(LOGS_DIR, "guard.lock")
 INSTANCES = ("main", "alt", "alt3")
 MOD_SHIFT, MOD_NOREPEAT, VK_ESCAPE, WM_HOTKEY = 0x0004, 0x4000, 0x1B, 0x0312
 log = logging.getLogger("pilot")
@@ -73,7 +72,7 @@ class Keeper:
             log.info("%s 的排程退出了（码 %s），%s 秒后再开", self.inst, self.proc.code, self.wait)
             self.proc, self.not_before = None, time.time() + self.wait
         if time.time() >= self.not_before:
-            self.proc = process.start(["pilot.run.day_scheduler"], self.inst, os.path.join(LOGS, f"day_scheduler_{self.inst}_err.txt"))
+            self.proc = process.start(["pilot.run.day_scheduler"], self.inst, os.path.join(LOGS_DIR, f"day_scheduler_{self.inst}_err.txt"))
             self.opened = time.time()
             log.info("已开 %s 的排程", self.inst)
 
@@ -95,7 +94,7 @@ def main(argv=None) -> int:
     if argv:
         print("用法：python -m pilot.run.guard [stop | resume]")
         return 2
-    os.makedirs(LOGS, exist_ok=True)
+    os.makedirs(LOGS_DIR, exist_ok=True)
     if not process.only_one(LOCK):
         log.info("守护已经在跑了")
         return 0

@@ -15,15 +15,14 @@ from collections import deque
 
 import numpy as np
 
-from pilot.base.config import DATA_DIR, ROOT
+from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import shared as D
 
 with open(os.path.join(DATA_DIR, "gacha.json"), encoding="utf-8") as _f:
     G = json.load(_f)
 
-LOG_DIR = os.path.join(ROOT, "logs")
-SKIP_BUY_ONCE = os.path.join(LOG_DIR, "skip_buy_once.flag")     # 有这个文件：下一次不买牌，用一次就删
+SKIP_BUY_ONCE = os.path.join(LOGS_DIR, "skip_buy_once.flag")     # 有这个文件：下一次不买牌，用一次就删
 DEFAULT_PULLS = G["默认最多下数"]
 FLAG_TRIES = 3
 
@@ -221,7 +220,7 @@ def pull_until_done(f, done: int, round_no: int, max_pulls: int) -> tuple:
 
 def run(max_pulls: int = DEFAULT_PULLS, skip_first_refresh: bool = False) -> bool:
     """扭到牌用完或到上限；变慢或画面不对就刷新接着扭。扭了至少一下、而且是正常停下的才返回 True。"""
-    folder = os.path.join(LOG_DIR, "gacha")
+    folder = os.path.join(LOGS_DIR, "gacha")
     os.makedirs(folder, exist_ok=True)
     path = os.path.join(folder, f"{time.strftime('%Y%m%d_%H%M%S')}_{instance()}.csv")
     done, reason, stuck, t0 = 0, "rounds", 0, time.time()
@@ -269,12 +268,12 @@ def _file(name: str) -> str:
     """logs/ 下的文件；小号另存一份。"""
     base, ext = os.path.splitext(name)
     inst = instance()
-    return os.path.join(LOG_DIR, name if inst == "main" else f"{base}_{inst}{ext}")
+    return os.path.join(LOGS_DIR, name if inst == "main" else f"{base}_{inst}{ext}")
 
 
 def _gacha_record(step: str, **kw) -> None:
     """往 logs/gacha_records.jsonl 加一行收成记录。"""
-    os.makedirs(LOG_DIR, exist_ok=True)
+    os.makedirs(LOGS_DIR, exist_ok=True)
     row = {"t": time.strftime("%m-%d %H:%M:%S"), "step": step, **kw}
     with open(_file("gacha_records.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")

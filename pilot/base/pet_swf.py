@@ -52,10 +52,6 @@ Content = Callable[[str], bytes]
 Ours = Callable[[str, bytes], bool]
 
 
-def resource_dir() -> Path:
-    return Path(config.game_path()).parent / "NieoData" / "resource"
-
-
 def game_running() -> bool:
     out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq Nieo.exe"], capture_output=True, check=True).stdout
     return b"nieo.exe" in out.lower()
@@ -73,7 +69,7 @@ def hide_pets(ids, res: Optional[Path] = None, logs: Optional[str] = None) -> bo
 
     几个号共用游戏目录，所以各记各的，别的号正藏着的不放回来。没有原版备份的不藏。
     """
-    res = Path(res) if res else resource_dir()
+    res = Path(res) if res else config.resource_dir()
     logs = logs or accounts.LOGS_DIR
     os.makedirs(logs, exist_ok=True)
     (Path(logs) / f"swf_hide_{instance()}.json").write_text(json.dumps(sorted(ids)), encoding="utf-8")
@@ -174,7 +170,7 @@ def is_blank(swf: bytes) -> bool:
 class PetSwf:
     def __init__(self, res: Optional[Path] = None, tell: Callable[[str], None] = lambda _words: None):
         self.tell = tell        # 每开始一个文件夹说一句，几分钟里不至于没动静
-        self.res = Path(res) if res else resource_dir()
+        self.res = Path(res) if res else Path(config.resource_dir())
         self.old = self.res.parent.parent.parent / "petswf_old" / time.strftime("%Y%m%d_%H%M%S")
         self.colors: Dict[str, str] = json.loads(COLOR_FILE.read_text(encoding="utf-8"))
         self.templates = {p.stem: p.read_bytes() for p in COLOR_DIR.glob("*.swf")}

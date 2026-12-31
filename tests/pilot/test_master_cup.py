@@ -21,7 +21,7 @@ def cup(tmp_path, monkeypatch):
                                 "cycle_start": "2027-01-04", "cycle": [{"战斗系": 40}, {"飞行系": 40}, {"机械系": 40}]}),
                     encoding="utf-8")
     monkeypatch.setattr(mc, "PLAN_FILE", str(plan))
-    monkeypatch.setattr(mc, "LOG_DIR", str(tmp_path / "logs"))
+    monkeypatch.setattr(mc, "LOGS_DIR", str(tmp_path / "logs"))
     monkeypatch.setattr(mc, "nier_day", lambda now=None: MON + dt.timedelta(days=1))
     monkeypatch.setattr(mc, "check_stop", lambda where="": None)
     monkeypatch.setattr(mc, "soft_stop_requested", lambda: False)
