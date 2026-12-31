@@ -144,7 +144,7 @@ def wusuo_326_to_327() -> bool:
             screen.game().mouse.drag_background(*src, *dst, steps=50, step_s=0.04)
             if log.wait_map(327, spec["每次拖后等"]):
                 return True
-        if log.wait_map(327, 5.0):
+        if log.wait_map(327, 12.0):         # 放齐后花心开洞、人掉下去，实测要 8 秒左右
             return True
         say("326：石像拖完没进 327，再来")
     save("statues_fail")
