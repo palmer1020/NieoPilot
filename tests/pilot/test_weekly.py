@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 from pilot.modes import release, shared, weekly
+from tests.pilot.fake_game import draw_two2
 
 BLANK = np.zeros((700, 1200, 3), int)
 
@@ -321,6 +322,14 @@ def test_justin_retries_until_win(world, monkeypatch):
     monkeypatch.setattr(weekly, "answer_and_accept", lambda: True)
     assert weekly.run(potion=False) == "win"
     assert fights == [("weekly", False)] * 2
+
+
+def test_justin_accepts_the_challenge(game, monkeypatch):
+    """「接受 / 取消」和玩家邀请长得一样，在这里要点接受。"""
+    draw_two2(game, invite=True)
+    game.on_click = lambda x, y: game.clear() if (x, y) == tuple(weekly.JIASI["接受"]) else None
+    assert weekly.answer_and_accept()
+    assert game.clicks[-1] == tuple(weekly.JIASI["接受"])
 
 
 def test_justin_no_fight_when_talk_fails(world, monkeypatch):

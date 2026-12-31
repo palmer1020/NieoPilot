@@ -21,7 +21,7 @@ from pilot.base.config import DATA_DIR, LOGS_DIR
 from pilot.base.stop import Stopped, check_stop, instance
 from pilot.modes import shared as D
 from pilot.modes.box_items import FUDAI_STATE, fudai_ready, read_digits, shifted_template, use_fudai
-from pilot.see.dialogs import TWO_KINDS, two_xy
+from pilot.see.dialogs import TWO_KINDS, talk_open, two_xy
 
 with open(os.path.join(DATA_DIR, "weekly.json"), encoding="utf-8") as _f:
     DATA = json.load(_f)
@@ -526,7 +526,7 @@ def suke_gold_exchange(times: int = SUKE["次数"], start: bool = True) -> bool:
 # ---------- 贾斯汀 ----------
 
 def jiasi_page(a) -> bool:
-    return seen(a, "jiasi_page")
+    return talk_open(a)
 
 
 def open_jiasi(to: float = 15) -> bool:
@@ -536,7 +536,8 @@ def open_jiasi(to: float = 15) -> bool:
 
 
 def accept_dialog(a) -> bool:
-    return seen(a, "jiasi_accept") or D.dialog_kind(a) in TWO_KINDS
+    """「接受 / 取消」框，和玩家邀请是同一种框。"""
+    return seen(a, "jiasi_accept") or D.dialog_kind(a) in (*TWO_KINDS, "invite")
 
 
 def answer_and_accept() -> bool:

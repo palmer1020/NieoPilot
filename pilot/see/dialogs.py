@@ -27,6 +27,18 @@ VICTORY_FRAME_PROBES = (((450, 380), (200, 243, 255)), ((750, 380), (200, 243, 2
 PEAK_PANEL_PROBES = (((560, 340), (10, 95, 188), 40), ((620, 340), (9, 92, 182), 40), ((588, 380), (255, 102, 0), 60))
 
 
+TALK_CORNERS = ((208, 440), (1016, 440), (208, 606), (1016, 606))
+
+
+def talk_open(a) -> bool:
+    """点人物弹出的对话面板：四个角都是蓝的。"""
+    for x, y in TALK_CORNERS:
+        r, g, b = mean_rgb(a, (x - 2, y - 2, x + 3, y + 3))
+        if not (r < 60 and 80 < g < 170 and b > 160):
+            return False
+    return True
+
+
 def dialog_1and1_open(a) -> bool:
     """中间一个「确认」的框。"""
     if not all(px(a, p).min() >= 240 for p in DIALOG_1AND1_WHITE):

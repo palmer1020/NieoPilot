@@ -50,6 +50,13 @@ def test_invite_is_never_accepted(game):
     assert game.clicks == [see.INVITE_CANCEL]
 
 
+def test_talk_panel(game):
+    assert not see.talk_open(screen.grab())
+    game.paint((188, 430, 1032, 620), (30, 135, 215))
+    game.paint((225, 455, 1000, 590), (47, 57, 60))
+    assert see.talk_open(screen.grab())
+
+
 def test_guard_leaves_two_buttons_alone(game):
     guard = dialogs.GlobalDialogGuard()
     draw_two(game)
