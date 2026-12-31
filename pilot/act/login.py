@@ -197,7 +197,7 @@ def _click_until_map() -> bool:
 
 def _switch_on(a, xy) -> bool:
     r, g, _b = a[xy[1], xy[0]]
-    return bool(r > 200 and g < 130)            # 开着是橙红，关着是黄
+    return bool(r > 150 and g < 130)            # 开着是橙红（静音那个偏暗，实测 168,36,0），关着是黄
 
 
 def _shield_after_map() -> None:

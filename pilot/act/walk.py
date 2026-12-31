@@ -150,6 +150,8 @@ def goto_planet(key: str, target: int) -> bool:
     if not open_world_map():
         return False
     time.sleep(0.3)
+    here = last_map()
+    other = key.count(".") == 2         # 星系里的星球
     log = reader()
     ck(key)
     loaded = log.wait_map(target, 2) is not None        # 点对了 0.3 秒内就换图，地图面板也关了
@@ -157,11 +159,16 @@ def goto_planet(key: str, target: int) -> bool:
         map_ready()
         say(f"→ {target}：到了")
         return True
-    if key.count(".") == 2 and world_map_open():
+    # 停在别的星系页时，同一个位置可能是那一页的另一个星球，进了别的图也要换星系再点（实测从卡兰页去云霄星点进了艾迪星）
+    if other and (world_map_open() or last_map() not in (here, target)):
         return goto_other_galaxy(*key.split(".")[1:], target)
     if world_map_open():
         ck(key)             # 首页上的地点：地图还开着就是刚才那一下被吞了
-    return _arrive(target, log, 10)
+    if _arrive(target, log, 10):
+        return True
+    if other and last_map() not in (here, target):      # 走错的那张图进得慢，这时才看出来
+        return goto_other_galaxy(*key.split(".")[1:], target)
+    return False
 
 
 def goto_other_galaxy(galaxy: str, planet: str, target: int) -> bool:
@@ -175,5 +182,11 @@ def goto_other_galaxy(galaxy: str, planet: str, target: int) -> bool:
         ck(key)
         wait_change_settle(before)
     log = reader()
-    ck(f"新地图.{galaxy}.{planet}")
+    key = f"新地图.{galaxy}.{planet}"
+    ck(key)
+    if log.wait_map(target, 2) is not None:
+        map_ready()
+        return True
+    if world_map_open():
+        ck(key)             # 星系页刚切过来，第一下会被吞：地图还开着就再点一次
     return _arrive(target, log, 12)
