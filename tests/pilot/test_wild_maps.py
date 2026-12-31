@@ -138,3 +138,10 @@ def test_battle_points():
     assert all(len(p) == 2 and on_screen(p) for p in points)
     assert len({tuple(p) for p in points}) == len(points)
     assert {"切换战斗面板", "使用技能一", "使用技能四"} <= set(d)
+
+
+def test_every_full_map_has_two_edge_points():
+    """刷新点齐全的资源图，最边缘的至少两个点只给稀有。"""
+    for mid in W.map_ids():
+        if len(W.spawn_points(mid)) == 9 and W.backup(mid) and W.priority(mid) and not W.rare_visit(mid):
+            assert len(W.rare_only_points(mid)) >= 2 or W.rare_colors(mid), mid
