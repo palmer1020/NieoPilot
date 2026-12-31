@@ -21,7 +21,7 @@ import time
 from pilot.act import screen
 from pilot.base.capture import CaptureError
 from pilot.base.pet_swf import hide_pets
-from pilot.base.stop import instance
+from pilot.base.stop import Stopped, instance
 from pilot.battle import wild_fight as WF
 from pilot.modes.find_spots import find_spots
 from pilot.modes.ite import run_ite
@@ -58,6 +58,9 @@ def main(argv=None) -> None:
         p.error("要写主图号")
     try:
         run(o)
+    except Stopped as e:
+        screen.say(f"已停止（停在：{e}）")
+        sys.exit(1)
     except CaptureError as e:
         sys.exit(f"{e}。先开好游戏并登录，窗口不要最小化。")
 

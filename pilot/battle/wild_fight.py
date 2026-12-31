@@ -105,6 +105,7 @@ class WildFight:
         self._capsules: Optional[List[str]] = None
         self._film, self._film_t = None, 0.0
         self._controls, self._potion_at = 0, 0
+        self._switched = self._turn_over = False       # 这回合主动换了人；换的时候倒计时已经走掉过
 
     def grab(self):
         a = self._grab()
@@ -221,6 +222,7 @@ class WildFight:
                 return False
             t, tried = now(), 0
             last_click = -9.0
+            self._turn_over = False
             while now() - t < 6:
                 # 同色有好几只时，阵亡的那只头像颜色不变，所以没换上就轮到下一只
                 if now() - last_click > 1.0 and switch_panel_open(self.grab()):
@@ -228,7 +230,9 @@ class WildFight:
                     self.ck("对战.切换精灵.出战")
                     tried, last_click = tried + 1, now()
                 b = self.grab()
+                self._turn_over = self._turn_over or not countdown(b)
                 if own_color(b) == color and (not own_dead(b) or in_battle_panel(b)):
+                    self._switched = not dead
                     self.emit(f"{'补位' if dead else '换上'}：{color}")
                     return True
                 time.sleep(0.1)
@@ -419,6 +423,7 @@ class WildFight:
         t0, rnd, armed = now(), 0, True
         state, since = None, now()
         off_since = redone = None
+        after_switch = False            # 换人以后面板一直在，看不到「离开轮到我」，改看倒计时重新出现
         self.stuck = self.saw_lose = self.caught = False
         while now() - t0 < max_s:
             check_stop("对战")
@@ -442,6 +447,8 @@ class WildFight:
                     return -1
             if countdown(a) != state:
                 state, since = countdown(a), now()
+                if state and after_switch:
+                    armed, after_switch = True, False
             elif now() - since > stuck_s:
                 self.emit(f"战斗卡死：倒计时{'一直在' if state else '一直没有'}，第 {rnd} 回合")
                 self._dbg("stuck")
@@ -481,7 +488,7 @@ class WildFight:
                 if isinstance(r, str):
                     return r
             rnd += 1
-            armed = False
+            armed = after_switch = self._switched = self._turn_over = False
             controls = self._controls
             ok = on_round(rnd)
             if isinstance(ok, str) and ok != "pp":
@@ -494,6 +501,10 @@ class WildFight:
                     rnd, armed = rnd - 1, True
                     continue
                 self.emit(f"第 {rnd} 回合没出手")
+            after_switch = self._switched
+            if self._switched and self._turn_over:
+                state, since = False, now()
+                continue
             t = now()
             while now() - t < 4 and countdown(self.grab()) and self._pending_map is None:
                 time.sleep(0.05)
